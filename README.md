@@ -15,7 +15,7 @@ failure.
 
 **Stage 2 — Raft — Complete (approved 2026-11-28, commit `c8bac13`).**
 
-**Stage 3 — storage engine — plan proposed, awaiting approval.**
+**Stage 3 — storage engine — 3A implemented, gate passing (pending review); 3B and 3C not started.**
 
 The Stage 1 simulator, chaos scenario, CLI, golden trace, and full test suite are
 approved and pushed. Stage 2's 5-node Raft implementation, Troublemaker scenario,
@@ -35,6 +35,22 @@ Troublemaker scenario, a non-voting client workload, crashes/restarts,
 drops/delays/partitions, the Log Matching, State Machine Safety, and Commit
 Durability invariants, the `raft` CLI target, and the reviewed golden trace.
 Stage 2 is complete and approved.
+
+Sub-phase 3A adds the WAL-only storage engine in `internal/storage`: canonical
+CRC32-framed batches with ordered `Put`/`Delete` ops and an applied index, a
+sorted in-memory state rebuilt from the WAL, a one-in-flight append/sync
+pipeline, acknowledgement only after `Sync`, restart replay, and durable
+truncation of a torn or corrupt final-segment tail. It deliberately does not
+write SSTables or a manifest; those arrive in 3B. The 3A gate passes:
+
+```sh
+go test ./internal/storage -count=5
+go test ./...
+go test -race ./...
+go vet ./...
+```
+
+Stage 3 is not complete. 3B and 3C remain gated on 3A review.
 
 Verified commands:
 
@@ -75,7 +91,7 @@ The Stage 2 verification matrix and gate commands are in
 |------:|-------|---------|--------|
 | 1 | Deterministic simulator (clock, network, disk, RNG, trace, invariants) | `internal/sim` | Complete (approved) |
 | 2 | Raft (election and replication, Raft paper Figure 2) | `internal/raft` | Complete (approved 2026-11-28) |
-| 3 | Storage engine (WAL, then LSM-tree) | `internal/storage` | Plan proposed (awaiting approval) |
+| 3 | Storage engine (WAL, then LSM-tree) | `internal/storage` | 3A implemented, gate passing (pending review); 3B not started |
 | 4 | Linearizable KV API with client request ID deduplication | `internal/kv` | Not started |
 | 5 | Sharding, multi-shard transactions | TBD | Not started |
 | 6 | Tiny SQL layer, React + WebSocket dashboard | TBD | Not started |
@@ -89,7 +105,7 @@ Simulation code is single-threaded and event-driven.
 .
 ├── PLAN.md                 # Stage 1 specification
 ├── PLAN_STAGE2.md          # Stage 2 Raft specification
-├── PLAN_STAGE3.md          # Stage 3 storage specification (proposed)
+├── PLAN_STAGE3.md          # Stage 3 storage specification (3A implemented)
 ├── README.md
 ├── Makefile
 ├── go.mod
@@ -153,7 +169,7 @@ go run ./cmd/simctl -seed <N> -scenario ping -ticks <T> -trace
 go run ./cmd/simctl -seed <N> -scenario raft -ticks <T> -trace
 ```
 
-Stage 3 adds these targets when the plan is approved:
+Stage 3 adds these targets in 3C (not yet implemented):
 
 ```sh
 make sim-storage               # storage chaos run, seed 1
@@ -169,7 +185,7 @@ go test ./internal/scenarios -run TestRaftGoldenTraceSeed42 -update
 go test ./internal/scenarios -run TestStorageGoldenTraceSeed42 -update  # planned
 ```
 
-After approval, `make golden-stage3` is the short form of the last command.
+After 3C is approved, `make golden-stage3` is the short form of the last command.
 
 ## Stage 2 plan (complete)
 
@@ -188,27 +204,28 @@ Stage 2 is split into three independently testable gates, specified in
   Machine Safety, and Commit Durability invariants, golden trace, and the
   10,000-seed stress target.
 
-Stage 2 is complete and approved. Stage 3 work begins only after the Stage 3
-plan is approved.
+Stage 2 is complete and approved. The Stage 3 plan was approved on 2026-12-01;
+3A is implemented and awaiting review.
 
-## Stage 3 plan (proposed, awaiting approval)
+## Stage 3 plan (approved 2026-12-01; 3A implemented, pending review)
 
 Stage 3 is split into three independently testable gates, specified in
 [PLAN_STAGE3.md](PLAN_STAGE3.md):
 
-- **3A — WAL and crash recovery:** canonical CRC32-framed `Put`/`Delete`
-  records, atomic batches with an applied-index field, acknowledge only after
-  the asynchronous `Sync` completes, restart replay, and torn/corrupt/unsynced
-  tail truncation.
-- **3B — Memtable, SSTables, and compaction:** deterministic sorted memtable,
-  immutable checksummed SSTables, manifest commit ordering, flush thresholds,
-  tombstones, and deterministic compaction that resolves shadowed keys.
-- **3C — Storage chaos scenario and oracle invariants:** the `storage` scenario,
-  randomized workload with crashes at every write/flush/compaction phase, the
-  durability/atomicity/read/tombstone/checksum invariants, golden trace, and the
-  10,000-seed stress target.
+- **3A — WAL and crash recovery (implemented, pending review):** canonical
+  CRC32-framed `Put`/`Delete` records, atomic batches with an applied-index
+  field, acknowledge only after the asynchronous `Sync` completes, restart
+  replay, and torn/corrupt/unsynced tail truncation.
+- **3B — Memtable, SSTables, and compaction (not started):** deterministic
+  sorted memtable, immutable checksummed SSTables, manifest commit ordering,
+  flush thresholds, tombstones, and deterministic compaction that resolves
+  shadowed keys.
+- **3C — Storage chaos scenario and oracle invariants (not started):** the
+  `storage` scenario, randomized workload with crashes at every
+  write/flush/compaction phase, the durability/atomicity/read/tombstone/checksum
+  invariants, golden trace, and the 10,000-seed stress target.
 
-No `internal/storage` implementation code is written until this plan is
+3A is complete and awaiting review. No 3B or 3C code is written until 3A is
 approved.
 
 ## Bug log

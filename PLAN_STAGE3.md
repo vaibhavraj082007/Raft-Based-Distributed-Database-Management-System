@@ -1,14 +1,15 @@
 # Stage 3 — Deterministic WAL + LSM Storage Engine
 
-**Status:** Proposed 2026-11-28, awaiting approval.
+**Status:** Approved 2026-12-01. 3A implemented, gate passing, awaiting review.
+3B and 3C not started.
 **Date:** 2026-11-28.
 **Scope:** A deterministic, crash-safe write-ahead log and LSM-tree storage
 engine in `internal/storage`, a `storage` chaos scenario, per-step oracle
 invariants, a reviewed golden trace, and a 10,000-seed stress target.
 **Depends on:** Stage 2 complete and approved (commit `c8bac13`).
-**Approval gate:** No `internal/storage` implementation code is written until
-this plan is approved. Implementation then proceeds one sub-phase at a time:
-3A, gate; 3B, gate; 3C, gate.
+**Approval gate:** The plan was approved on 2026-12-01. Implementation proceeds
+one sub-phase at a time: 3A, gate; 3B, gate; 3C, gate. 3A is implemented and
+awaiting review; no 3B or 3C code is written until 3A is approved.
 
 ---
 
