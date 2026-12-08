@@ -1,16 +1,17 @@
 # Stage 3 — Deterministic WAL + LSM Storage Engine
 
-**Status:** Approved 2026-12-01. 3A complete and approved.
-3B complete and approved. 3C not started.
+**Status:** Complete (approved 2026-12-08). 3A, 3B, and 3C complete and
+approved.
 **Date:** 2026-11-28.
 **Scope:** A deterministic, crash-safe write-ahead log and LSM-tree storage
 engine in `internal/storage`, a `storage` chaos scenario, per-step oracle
 invariants, a reviewed golden trace, and a 10,000-seed stress target.
 **Depends on:** Stage 2 complete and approved (commit `c8bac13`).
 **Approval gate:** The plan was approved on 2026-12-01. Implementation proceeds
-one sub-phase at a time: 3A, gate; 3B, gate; 3C, gate. 3A is complete and
-approved; 3B is complete and approved. No 3C code is written until the 3B
-checkpoint is committed.
+one sub-phase at a time: 3A, gate; 3B, gate; 3C, gate. All three sub-phases are
+complete and approved. The 3B checkpoint was committed as `b7b5c80`; 3C is
+committed as the Stage 3 completion checkpoint. Stage 3 is complete and approved
+for transition to Stage 4.
 
 ---
 
@@ -275,6 +276,11 @@ go test ./internal/scenarios -run TestStorageMultiSeed -count=1
 make stress-storage SEEDS=10000
 go run ./cmd/simctl -seed 42 -scenario storage -ticks 400 -trace
 ```
+
+3C status (2026-12-08): complete and approved. The scenario, oracle, per-step
+invariants, CLI/Makefile wiring, golden trace, negative invariant tests, and
+10,000-seed stress target are in place. The 3C gate passed and Stage 3 is
+complete.
 
 ---
 
@@ -1520,7 +1526,7 @@ golden-stage3:
 ## 11. Documentation and bug log
 
 - README status becomes Stage 3 approved/in progress after approval, then
-  Complete after the 3C gate.
+  Complete after the 3C gate (done).
 - README links this plan, lists the new commands, and describes the
   `internal/storage` package.
 - The repository layout adds `PLAN_STAGE3.md`, `internal/storage/`, the
@@ -1556,7 +1562,8 @@ golden-stage3:
    Partial compaction would require retaining tombstones when older tables
    remain.
 5. **Scenario thresholds.** Small flush/compaction thresholds are needed to
-   exercise the LSM within 400 ticks. The exact values are tuned during 3C; the
+   exercise the LSM within 400 ticks. The 3C scenario uses `FlushEntries=2`,
+   `FlushBytes=256`, `WALSegmentBytes=256`, and `CompactionThreshold=2`; the
    acceptance criteria are flush/compaction coverage and the 10,000-seed run.
 6. **Applied-index semantics.** Stage 3 treats a nonzero applied index as
    strictly increasing per batch. Stage 4 must submit contiguous indexes and
@@ -1570,16 +1577,16 @@ golden-stage3:
 
 Before implementation starts, the user approves:
 
-- [ ] The 3A/3B/3C split and gate commands.
-- [ ] The WAL record format, including CRC, batch sequence, and applied index.
-- [ ] The SSTable and manifest formats and the manifest-as-commit-point rule.
-- [ ] The in-memory SSTable read cache and one-in-flight I/O pipeline.
-- [ ] Full compaction and logical (non-physical) retirement.
-- [ ] The oracle's possible-world model and the five per-step invariants.
-- [ ] The `storage` scenario timeline, chaos driver, and golden trace path.
-- [ ] The `sim-storage`, `stress-storage`, and `golden-stage3` targets.
-- [ ] The Stage 3 bug-log policy starting at `S3-001`.
+- [x] The 3A/3B/3C split and gate commands.
+- [x] The WAL record format, including CRC, batch sequence, and applied index.
+- [x] The SSTable and manifest formats and the manifest-as-commit-point rule.
+- [x] The in-memory SSTable read cache and one-in-flight I/O pipeline.
+- [x] Full compaction and logical (non-physical) retirement.
+- [x] The oracle's possible-world model and the five per-step invariants.
+- [x] The `storage` scenario timeline, chaos driver, and golden trace path.
+- [x] The `sim-storage`, `stress-storage`, and `golden-stage3` targets.
+- [x] The Stage 3 bug-log policy starting at `S3-001`.
 
-The plan was approved on 2026-12-01. 3A is complete and approved; 3B is
-complete and approved; 3C has not started.
+The plan was approved on 2026-12-01. 3A, 3B, and 3C are complete and approved;
+Stage 3 is complete.
 

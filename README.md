@@ -15,7 +15,7 @@ failure.
 
 **Stage 2 — Raft — Complete (approved 2026-11-28, commit `c8bac13`).**
 
-**Stage 3 — storage engine — 3B complete and approved (2026-12-08); 3C not started.**
+**Stage 3 — storage engine — Complete (approved 2026-12-08).**
 
 The Stage 1 simulator, chaos scenario, CLI, golden trace, and full test suite are
 approved and pushed. Stage 2's 5-node Raft implementation, Troublemaker scenario,
@@ -61,8 +61,31 @@ go test -race ./...
 go vet ./...
 ```
 
-Stage 3 is not complete. 3C (the storage chaos scenario, oracle invariants,
-golden trace, and 10,000-seed stress run) remains gated on 3B review.
+The 3C gate passes:
+
+```sh
+gofmt -l internal/storage internal/scenarios cmd/simctl
+go test ./... -count=1
+go test -race ./... -count=1
+go vet ./...
+go test ./internal/storage -count=5
+go test ./internal/scenarios -run TestStorageSameSeedProducesIdenticalTrace -count=5
+go test ./internal/scenarios -run TestStorageGoldenTraceSeed42
+go test ./internal/scenarios -run TestStorageSameSeedAcrossProcesses
+go test ./internal/scenarios -run TestStorageMultiSeed -count=1
+make stress-storage SEEDS=10000
+go run ./cmd/simctl -seed 42 -scenario storage -ticks 400 -trace
+```
+
+Sub-phase 3C adds the `storage` chaos scenario and its `storage.oracle`,
+`storage.tombstones`, `storage.metadata`, `storage.reads`, and
+`storage.checksums` per-step invariants. The scenario runs one storage node
+with small flush/compaction thresholds and one deterministic client/oracle
+actor, crashes and restarts storage during WAL, flush, compaction, manifest,
+and recovery phases, probes uncertain batches to resolve them atomically, and
+finalizes to an idle, fully recovered node. The golden trace is
+`testdata/stage3/storage-seed-42.trace`; the fast multi-seed suite defaults to
+50 seeds and the stress target runs 10,000. Stage 3 is complete and approved.
 
 Verified commands:
 
@@ -71,12 +94,17 @@ go test ./...
 go test -race ./...
 go vet ./...
 go test ./internal/raft -count=5
+go test ./internal/storage -count=5
 go test ./internal/scenarios -run TestSameSeedProducesIdenticalTrace -count=5
 go test ./internal/scenarios -run TestRaftSameSeedProducesIdenticalTrace -count=5
+go test ./internal/scenarios -run TestStorageSameSeedProducesIdenticalTrace -count=5
 go test ./internal/scenarios -run TestRaftMultiSeed -count=1
+go test ./internal/scenarios -run TestStorageMultiSeed -count=1
 make stress-raft SEEDS=10000
+make stress-storage SEEDS=10000
 go run ./cmd/simctl -seed 42 -scenario ping -ticks 500 -trace
 go run ./cmd/simctl -seed 42 -scenario raft -ticks 400 -trace
+go run ./cmd/simctl -seed 42 -scenario storage -ticks 400 -trace
 ```
 
 The Stage 2 verification matrix and gate commands are in
@@ -103,7 +131,7 @@ The Stage 2 verification matrix and gate commands are in
 |------:|-------|---------|--------|
 | 1 | Deterministic simulator (clock, network, disk, RNG, trace, invariants) | `internal/sim` | Complete (approved) |
 | 2 | Raft (election and replication, Raft paper Figure 2) | `internal/raft` | Complete (approved 2026-11-28) |
-| 3 | Storage engine (WAL, then LSM-tree) | `internal/storage` | 3B complete and approved; 3C not started |
+| 3 | Storage engine (WAL, then LSM-tree) | `internal/storage` | Complete (approved 2026-12-08) |
 | 4 | Linearizable KV API with client request ID deduplication | `internal/kv` | Not started |
 | 5 | Sharding, multi-shard transactions | TBD | Not started |
 | 6 | Tiny SQL layer, React + WebSocket dashboard | TBD | Not started |
@@ -117,7 +145,7 @@ Simulation code is single-threaded and event-driven.
 .
 ├── PLAN.md                 # Stage 1 specification
 ├── PLAN_STAGE2.md          # Stage 2 Raft specification
-├── PLAN_STAGE3.md          # Stage 3 storage specification (3B approved)
+├── PLAN_STAGE3.md          # Stage 3 storage specification (complete)
 ├── README.md
 ├── Makefile
 ├── go.mod
@@ -126,7 +154,7 @@ Simulation code is single-threaded and event-driven.
 ├── internal/
 │   ├── sim/                # event queue, RNG, network, disk, trace, invariants
 │   ├── raft/               # Stage 2 Raft (2A election, 2B replication, 2C invariants)
-│   ├── storage/            # Stage 3 WAL + LSM storage engine (3B approved)
+│   ├── storage/            # Stage 3 WAL + LSM engine, oracle, and invariants
 │   ├── kv/                 # later
 │   └── scenarios/          # ping + raft Troublemaker + storage chaos scenarios
 ├── testdata/
@@ -135,7 +163,7 @@ Simulation code is single-threaded and event-driven.
 │   ├── stage2/
 │   │   └── raft-seed-42.trace
 │   └── stage3/
-│       └── storage-seed-42.trace   # planned
+│       └── storage-seed-42.trace
 ```
 
 Stage 1 includes a frozen SplitMix64 PRNG, stable `(tick, sequence)` event
@@ -174,17 +202,20 @@ make test-race     # go test -race ./...
 make vet           # go vet ./...
 make sim           # go run ./cmd/simctl -seed 1 -scenario ping -trace
 make sim-raft      # go run ./cmd/simctl -seed 1 -scenario raft -ticks 400 -trace
-make stress-raft SEEDS=10000   # explicit 10,000-seed Raft stress target
+make sim-storage   # go run ./cmd/simctl -seed 1 -scenario storage -ticks 400 -trace
+make stress-raft SEEDS=10000     # explicit 10,000-seed Raft stress target
+make stress-storage SEEDS=10000  # explicit 10,000-seed storage stress target
 
 # Replay a failing seed (the failure report prints the exact command):
 go run ./cmd/simctl -seed <N> -scenario ping -ticks <T> -trace
 go run ./cmd/simctl -seed <N> -scenario raft -ticks <T> -trace
+go run ./cmd/simctl -seed <N> -scenario storage -ticks <T> -trace
 ```
 
-Stage 3 adds these targets in 3C (not yet implemented):
+Stage 3 storage commands:
 
 ```sh
-make sim-storage               # storage chaos run, seed 1
+make sim-storage                # storage chaos run, seed 1
 make stress-storage SEEDS=10000 # explicit 10,000-seed storage stress target
 go run ./cmd/simctl -seed 42 -scenario storage -ticks 400 -trace
 ```
@@ -194,10 +225,8 @@ Regenerate the reviewed golden traces after an intentional behavior change:
 ```sh
 go test ./internal/scenarios -run TestGoldenTraceSeed42 -update
 go test ./internal/scenarios -run TestRaftGoldenTraceSeed42 -update
-go test ./internal/scenarios -run TestStorageGoldenTraceSeed42 -update  # planned
+make golden-stage3   # TestStorageGoldenTraceSeed42 -update
 ```
-
-After 3C is approved, `make golden-stage3` is the short form of the last command.
 
 ## Stage 2 plan (complete)
 
@@ -217,9 +246,9 @@ Stage 2 is split into three independently testable gates, specified in
   10,000-seed stress target.
 
 Stage 2 is complete and approved. The Stage 3 plan was approved on 2026-12-01;
-3A and 3B are complete and approved.
+3A, 3B, and 3C are complete.
 
-## Stage 3 plan (approved 2026-12-01; 3B approved)
+## Stage 3 plan (approved 2026-12-01; complete)
 
 Stage 3 is split into three independently testable gates, specified in
 [PLAN_STAGE3.md](PLAN_STAGE3.md):
@@ -233,25 +262,26 @@ Stage 3 is split into three independently testable gates, specified in
   ordering, flush thresholds, tombstones, and deterministic full compaction that
   resolves shadowed keys and drops tombstones only when every older table is
   included.
-- **3C — Storage chaos scenario and oracle invariants (not started):** the
+- **3C — Storage chaos scenario and oracle invariants (complete):** the
   `storage` scenario, randomized workload with crashes at every
   write/flush/compaction phase, the durability/atomicity/read/tombstone/checksum
   invariants, golden trace, and the 10,000-seed stress target.
 
-3A and 3B are complete and approved. 3C is not started.
+3A, 3B, and 3C are complete and approved. Stage 3 is complete.
 
 ## Bug log
 
 Every bug found by the simulator must be recorded here before its fix is
 accepted. The seed, scenario, and regression test are mandatory. Stage 2 bugs
-are appended as `S2-00N`; Stage 3 bugs will be appended as `S3-00N` with the
-same fields. The Stage 1 entry below remains as the first record.
+are appended as `S2-00N`; Stage 3 bugs are appended as `S3-00N` with the same
+fields. The Stage 1 entry below remains as the first record.
 
 | ID | Stage | Scenario | Seed | Symptom | Root cause | Fix | Regression test |
 |----|------:|----------|-----:|---------|------------|-----|-----------------|
 | S1-001 | 1 | ping | 5 (forced restarts) | Recovery invariant would falsely report that a node recovered more records than it synced after two or more restarts | The ledger tracked only the current incarnation's synced count, while the journal is cumulative across incarnations | Track cumulative synced records across all incarnations, keyed by an incarnation counter | `TestPingInvariantAcrossMultipleRestarts` |
 | S2-001 | 2 | raft | 42 | Commit Durability falsely rejected a stale term-1 leader that was partitioned from the term-2 majority (`leader node 1 ... has last log index 1 below committed index 2`, observed at tick 147 during 2C development) | The invariant required every current leader to contain every observed committed entry, but Leader Completeness only requires entries committed at or before the leader's own term; an old leader may legally be unaware of a newer majority's commits | Record the first observed commit term for each index and qualify the leader check to entries committed at or before the leader's term; keep the unqualified committed-loss check on restart | `TestRaftCommitDurabilityAllowsStaleLeader` |
 | S3-001 | 3 | storage unit | 1 | A full compaction whose merged result was empty (every key tombstoned) installed an empty in-memory table set but wrote the previous live-table list into the new manifest; a restart reloaded the old tables and reported a nonzero tombstone count, diverging from the pre-crash view | `startCompaction` copied the committed manifest and replaced `Tables` only when the merged result was non-empty, so the empty-result path persisted the previous list | Clear `m.Tables` before conditionally installing the single merged table; an empty merge now persists an empty table list | `TestCompactionOfOnlyTombstonesLeavesNoTables` |
+| S3-002 | 3 | storage | 1005 (10,000-seed stress) | At tick 390 the final check failed with `no compaction occurred (flushes=1 tables=2 seq=7/10)`; the final recovery loaded two tables, but the clean window produced too few new memtable entries to trigger a flush, so no compaction ever committed in that incarnation | The 3C workload chose write keys uniformly at random with `FlushEntries=3`; repeated overwrites did not grow the memtable past the flush threshold after the final restart, so the compaction pipeline was never entered | Rotate write keys and use a fresh-key 3-op batch after chaos ends, and set `FlushEntries=2`; this guarantees a final flush and compaction without changing engine semantics. Regenerated the Stage 3 golden trace | `TestStorageSeed1005FinalCompaction`, `TestStorageFinalState`, `TestStorageMultiSeed` |
 
 ## Stage gates
 
@@ -265,7 +295,7 @@ A stage is complete only when:
 For Stage 2, each of 2A, 2B, and 2C has its own gate and verification commands
 in [PLAN_STAGE2.md](PLAN_STAGE2.md). The full 10,000-seed stress run was required
 before Stage 2 was approved. Stage 3 follows the same rule: 3A, 3B, and 3C each
-have a gate in [PLAN_STAGE3.md](PLAN_STAGE3.md), and the 10,000-seed storage
-stress run is required before Stage 3 is presented for final approval.
+have a gate in [PLAN_STAGE3.md](PLAN_STAGE3.md). The 3C gate and 10,000-seed
+storage stress run passed; Stage 3 is complete and approved.
 
 No code for a later stage is written early.

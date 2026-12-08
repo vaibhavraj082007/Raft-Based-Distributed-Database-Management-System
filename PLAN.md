@@ -8,8 +8,8 @@ sharding, SQL, or dashboard code in this stage.
 > Stage 1 is approved. Stage 2 (Raft) is specified in
 > [PLAN_STAGE2.md](PLAN_STAGE2.md) and is complete (approved 2026-11-28).
 > Stage 3 (storage) is specified in [PLAN_STAGE3.md](PLAN_STAGE3.md). The plan
-> was approved 2026-12-01; 3A and 3B are complete and approved, and 3C is not
-> started.
+> was approved 2026-12-01; 3A, 3B, and 3C are complete, and Stage 3 is complete
+> and approved (2026-12-08).
 
 ## 1. Goal
 

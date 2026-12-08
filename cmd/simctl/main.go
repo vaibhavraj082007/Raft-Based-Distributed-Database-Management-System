@@ -34,10 +34,10 @@ func run() error {
 		return fmt.Errorf("simctl: ticks must be >= 0, got %d", *ticks)
 	}
 	switch *scenario {
-	case scenarios.PingScenario, scenarios.RaftScenario:
+	case scenarios.PingScenario, scenarios.RaftScenario, scenarios.StorageScenario:
 	default:
-		return fmt.Errorf("simctl: unknown scenario %q (available: %s, %s)",
-			*scenario, scenarios.PingScenario, scenarios.RaftScenario)
+		return fmt.Errorf("simctl: unknown scenario %q (available: %s, %s, %s)",
+			*scenario, scenarios.PingScenario, scenarios.RaftScenario, scenarios.StorageScenario)
 	}
 
 	var traceOut io.Writer
@@ -62,6 +62,8 @@ func run() error {
 		s, err = scenarios.NewPing(cfg, 5, sim.Tick(*ticks))
 	case scenarios.RaftScenario:
 		s, err = scenarios.NewRaft(cfg, scenarios.RaftNodeCount, sim.Tick(*ticks))
+	case scenarios.StorageScenario:
+		s, err = scenarios.NewStorage(cfg, sim.Tick(*ticks))
 	}
 	if err != nil {
 		return fmt.Errorf("simctl: setup: %w", err)

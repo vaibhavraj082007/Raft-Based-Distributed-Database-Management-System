@@ -1,0 +1,422 @@
+sim v=1 seed=42 scenario=storage level=0
+t=0 step=0 nodes=1,2
+t=0 step=1 event seq=1 kind=boot desc=node=1
+t=0 step=1 boot node=1 epoch=0
+t=0 step=2 event seq=2 kind=boot desc=node=2
+t=0 step=2 boot node=2 epoch=0
+t=1 step=3 event seq=7 kind=disk desc=node=1 op=1 kind=list
+t=1 step=3 io node=1 op=1 kind=list tag=1 bytes=0
+t=2 step=4 event seq=9 kind=disk desc=node=1 op=2 kind=replace
+t=2 step=4 io node=1 op=2 kind=replace tag=2 bytes=0
+t=3 step=5 event seq=10 kind=disk desc=node=1 op=3 kind=sync
+t=3 step=5 io node=1 op=3 kind=sync tag=3 bytes=0
+t=5 step=6 event seq=8 kind=timer desc=node=2 id=1 tag=1
+t=5 step=6 timer node=2 id=1 tag=1
+t=5 step=6 send from=2 to=1 kind=storage.request bytes=31
+t=8 step=7 event seq=11 kind=deliver desc=from=2 to=1 kind=storage.request
+t=8 step=7 recv from=2 to=1 kind=storage.request bytes=31
+t=8 step=7 send from=1 to=2 kind=storage.response bytes=45
+t=9 step=8 event seq=12 kind=deliver desc=from=1 to=2 kind=storage.response
+t=9 step=8 recv from=1 to=2 kind=storage.response bytes=45
+t=16 step=9 event seq=13 kind=timer desc=node=2 id=2 tag=1
+t=16 step=9 timer node=2 id=2 tag=1
+t=16 step=9 send from=2 to=1 kind=storage.request bytes=44
+t=17 step=10 event seq=14 kind=deliver desc=from=2 to=1 kind=storage.request
+t=17 step=10 recv from=2 to=1 kind=storage.request bytes=44
+t=18 step=11 event seq=15 kind=disk desc=node=1 op=4 kind=append
+t=18 step=11 io node=1 op=4 kind=append tag=4 bytes=0
+t=19 step=12 event seq=16 kind=disk desc=node=1 op=5 kind=sync
+t=19 step=12 io node=1 op=5 kind=sync tag=5 bytes=0
+t=19 step=12 send from=1 to=2 kind=storage.response bytes=45
+t=20 step=13 event seq=3 kind=scenario desc=chaos
+t=21 step=14 event seq=17 kind=deliver desc=from=1 to=2 kind=storage.response
+t=21 step=14 recv from=1 to=2 kind=storage.response bytes=45
+t=32 step=15 event seq=19 kind=timer desc=node=2 id=3 tag=1
+t=32 step=15 timer node=2 id=3 tag=1
+t=32 step=15 send from=2 to=1 kind=storage.request bytes=56
+t=35 step=16 event seq=20 kind=deliver desc=from=2 to=1 kind=storage.request
+t=35 step=16 recv from=2 to=1 kind=storage.request bytes=56
+t=36 step=17 event seq=21 kind=disk desc=node=1 op=6 kind=append
+t=36 step=17 io node=1 op=6 kind=append tag=6 bytes=0
+t=37 step=18 event seq=22 kind=disk desc=node=1 op=7 kind=sync
+t=37 step=18 io node=1 op=7 kind=sync tag=7 bytes=0
+t=37 step=18 send from=1 to=2 kind=storage.response bytes=45
+t=38 step=19 event seq=24 kind=disk desc=node=1 op=8 kind=replace
+t=38 step=19 io node=1 op=8 kind=replace tag=8 bytes=0
+t=39 step=20 event seq=23 kind=deliver desc=from=1 to=2 kind=storage.response
+t=39 step=20 recv from=1 to=2 kind=storage.response bytes=45
+t=39 step=21 event seq=25 kind=disk desc=node=1 op=9 kind=sync
+t=39 step=21 io node=1 op=9 kind=sync tag=9 bytes=0
+t=40 step=22 event seq=27 kind=disk desc=node=1 op=10 kind=replace
+t=40 step=22 io node=1 op=10 kind=replace tag=10 bytes=0
+t=41 step=23 event seq=28 kind=disk desc=node=1 op=11 kind=sync
+t=41 step=23 io node=1 op=11 kind=sync tag=11 bytes=0
+t=45 step=24 event seq=18 kind=scenario desc=chaos
+t=45 step=24 cancel timer node=2 id=4 tag=1
+t=45 step=24 crash node=1 epoch=1
+t=49 step=25 event seq=26 kind=timer desc=node=2 id=4 tag=1
+t=55 step=26 event seq=29 kind=scenario desc=chaos
+t=55 step=26 restart node=1 epoch=1
+t=55 step=26 boot node=1 epoch=1
+t=56 step=27 event seq=30 kind=disk desc=node=1 op=12 kind=list
+t=56 step=27 io node=1 op=12 kind=list tag=1 bytes=51
+t=56 step=28 event seq=31 kind=timer desc=node=2 id=5 tag=1
+t=56 step=28 timer node=2 id=5 tag=1
+t=56 step=28 send from=2 to=1 kind=storage.request bytes=44
+t=57 step=29 event seq=33 kind=disk desc=node=1 op=13 kind=read
+t=57 step=29 io node=1 op=13 kind=read tag=2 bytes=126
+t=57 step=30 event seq=34 kind=deliver desc=from=2 to=1 kind=storage.request
+t=57 step=30 recv from=2 to=1 kind=storage.request bytes=44
+t=58 step=31 event seq=35 kind=disk desc=node=1 op=14 kind=read
+t=58 step=31 io node=1 op=14 kind=read tag=3 bytes=181
+t=59 step=32 event seq=36 kind=disk desc=node=1 op=15 kind=read
+t=59 step=32 io node=1 op=15 kind=read tag=4 bytes=108
+t=60 step=33 event seq=37 kind=disk desc=node=1 op=16 kind=append
+t=60 step=33 io node=1 op=16 kind=append tag=5 bytes=0
+t=61 step=34 event seq=38 kind=disk desc=node=1 op=17 kind=sync
+t=61 step=34 io node=1 op=17 kind=sync tag=6 bytes=0
+t=61 step=34 send from=1 to=2 kind=storage.response bytes=45
+t=63 step=35 event seq=39 kind=deliver desc=from=1 to=2 kind=storage.response
+t=63 step=35 recv from=1 to=2 kind=storage.response bytes=45
+t=73 step=36 event seq=40 kind=timer desc=node=2 id=6 tag=1
+t=73 step=36 timer node=2 id=6 tag=1
+t=73 step=36 send from=2 to=1 kind=storage.request bytes=56
+t=74 step=37 event seq=32 kind=scenario desc=chaos
+t=75 step=38 event seq=41 kind=deliver desc=from=2 to=1 kind=storage.request
+t=75 step=38 recv from=2 to=1 kind=storage.request bytes=56
+t=76 step=39 event seq=43 kind=disk desc=node=1 op=18 kind=append
+t=76 step=39 io node=1 op=18 kind=append tag=7 bytes=0
+t=77 step=40 event seq=44 kind=disk desc=node=1 op=19 kind=sync
+t=77 step=40 io node=1 op=19 kind=sync tag=8 bytes=0
+t=77 step=40 send from=1 to=2 kind=storage.response bytes=45
+t=78 step=41 event seq=46 kind=disk desc=node=1 op=20 kind=replace
+t=78 step=41 io node=1 op=20 kind=replace tag=9 bytes=0
+t=79 step=42 event seq=47 kind=disk desc=node=1 op=21 kind=sync
+t=79 step=42 io node=1 op=21 kind=sync tag=10 bytes=0
+t=80 step=43 event seq=45 kind=deliver desc=from=1 to=2 kind=storage.response
+t=80 step=43 recv from=1 to=2 kind=storage.response bytes=45
+t=80 step=44 event seq=48 kind=disk desc=node=1 op=22 kind=replace
+t=80 step=44 io node=1 op=22 kind=replace tag=11 bytes=0
+t=81 step=45 event seq=50 kind=disk desc=node=1 op=23 kind=sync
+t=81 step=45 io node=1 op=23 kind=sync tag=12 bytes=0
+t=82 step=46 event seq=51 kind=disk desc=node=1 op=24 kind=replace
+t=82 step=46 io node=1 op=24 kind=replace tag=13 bytes=0
+t=83 step=47 event seq=52 kind=disk desc=node=1 op=25 kind=sync
+t=83 step=47 io node=1 op=25 kind=sync tag=14 bytes=0
+t=84 step=48 event seq=53 kind=disk desc=node=1 op=26 kind=replace
+t=84 step=48 io node=1 op=26 kind=replace tag=15 bytes=0
+t=85 step=49 event seq=54 kind=disk desc=node=1 op=27 kind=sync
+t=85 step=49 io node=1 op=27 kind=sync tag=16 bytes=0
+t=90 step=50 event seq=49 kind=timer desc=node=2 id=7 tag=1
+t=90 step=50 timer node=2 id=7 tag=1
+t=90 step=50 send from=2 to=1 kind=storage.request bytes=56
+t=91 step=51 event seq=55 kind=deliver desc=from=2 to=1 kind=storage.request
+t=91 step=51 recv from=2 to=1 kind=storage.request bytes=56
+t=92 step=52 event seq=56 kind=disk desc=node=1 op=28 kind=append
+t=92 step=52 io node=1 op=28 kind=append tag=17 bytes=0
+t=93 step=53 event seq=57 kind=disk desc=node=1 op=29 kind=sync
+t=93 step=53 io node=1 op=29 kind=sync tag=18 bytes=0
+t=93 step=53 send from=1 to=2 kind=storage.response bytes=45
+t=94 step=54 event seq=58 kind=deliver desc=from=1 to=2 kind=storage.response
+t=94 step=54 recv from=1 to=2 kind=storage.response bytes=45
+t=97 step=55 event seq=42 kind=scenario desc=chaos
+t=101 step=56 event seq=59 kind=timer desc=node=2 id=8 tag=1
+t=101 step=56 timer node=2 id=8 tag=1
+t=101 step=56 send from=2 to=1 kind=storage.request bytes=56
+t=104 step=57 event seq=61 kind=deliver desc=from=2 to=1 kind=storage.request
+t=104 step=57 recv from=2 to=1 kind=storage.request bytes=56
+t=105 step=58 event seq=62 kind=disk desc=node=1 op=30 kind=append
+t=105 step=58 io node=1 op=30 kind=append tag=19 bytes=0
+t=106 step=59 event seq=63 kind=disk desc=node=1 op=31 kind=sync
+t=106 step=59 io node=1 op=31 kind=sync tag=20 bytes=0
+t=106 step=59 send from=1 to=2 kind=storage.response bytes=45
+t=107 step=60 event seq=65 kind=disk desc=node=1 op=32 kind=replace
+t=107 step=60 io node=1 op=32 kind=replace tag=21 bytes=0
+t=108 step=61 event seq=66 kind=disk desc=node=1 op=33 kind=sync
+t=108 step=61 io node=1 op=33 kind=sync tag=22 bytes=0
+t=109 step=62 event seq=67 kind=disk desc=node=1 op=34 kind=replace
+t=109 step=62 io node=1 op=34 kind=replace tag=23 bytes=0
+t=110 step=63 event seq=64 kind=deliver desc=from=1 to=2 kind=storage.response
+t=110 step=63 recv from=1 to=2 kind=storage.response bytes=45
+t=110 step=64 event seq=68 kind=disk desc=node=1 op=35 kind=sync
+t=110 step=64 io node=1 op=35 kind=sync tag=24 bytes=0
+t=111 step=65 event seq=70 kind=disk desc=node=1 op=36 kind=replace
+t=111 step=65 io node=1 op=36 kind=replace tag=25 bytes=0
+t=112 step=66 event seq=71 kind=disk desc=node=1 op=37 kind=sync
+t=112 step=66 io node=1 op=37 kind=sync tag=26 bytes=0
+t=113 step=67 event seq=72 kind=disk desc=node=1 op=38 kind=replace
+t=113 step=67 io node=1 op=38 kind=replace tag=27 bytes=0
+t=114 step=68 event seq=73 kind=disk desc=node=1 op=39 kind=sync
+t=114 step=68 io node=1 op=39 kind=sync tag=28 bytes=0
+t=119 step=69 event seq=60 kind=scenario desc=chaos
+t=121 step=70 event seq=69 kind=timer desc=node=2 id=9 tag=1
+t=121 step=70 timer node=2 id=9 tag=1
+t=121 step=70 send from=2 to=1 kind=storage.request bytes=56
+t=123 step=71 event seq=75 kind=deliver desc=from=2 to=1 kind=storage.request
+t=123 step=71 recv from=2 to=1 kind=storage.request bytes=56
+t=124 step=72 event seq=76 kind=disk desc=node=1 op=40 kind=append
+t=124 step=72 io node=1 op=40 kind=append tag=29 bytes=0
+t=125 step=73 event seq=77 kind=disk desc=node=1 op=41 kind=sync
+t=125 step=73 io node=1 op=41 kind=sync tag=30 bytes=0
+t=125 step=73 send from=1 to=2 kind=storage.response bytes=45
+t=129 step=74 event seq=78 kind=deliver desc=from=1 to=2 kind=storage.response
+t=129 step=74 recv from=1 to=2 kind=storage.response bytes=45
+t=130 step=75 event seq=74 kind=scenario desc=chaos
+t=135 step=76 event seq=79 kind=timer desc=node=2 id=10 tag=1
+t=135 step=76 timer node=2 id=10 tag=1
+t=135 step=76 send from=2 to=1 kind=storage.request bytes=56
+t=138 step=77 event seq=81 kind=deliver desc=from=2 to=1 kind=storage.request
+t=138 step=77 recv from=2 to=1 kind=storage.request bytes=56
+t=139 step=78 event seq=82 kind=disk desc=node=1 op=42 kind=append
+t=139 step=78 io node=1 op=42 kind=append tag=31 bytes=0
+t=140 step=79 event seq=80 kind=scenario desc=chaos
+t=140 step=80 event seq=83 kind=disk desc=node=1 op=43 kind=sync
+t=140 step=80 io node=1 op=43 kind=sync tag=32 bytes=0
+t=140 step=80 send from=1 to=2 kind=storage.response bytes=45
+t=141 step=81 event seq=86 kind=disk desc=node=1 op=44 kind=replace
+t=141 step=81 io node=1 op=44 kind=replace tag=33 bytes=0
+t=142 step=82 event seq=87 kind=disk desc=node=1 op=45 kind=sync
+t=142 step=82 io node=1 op=45 kind=sync tag=34 bytes=0
+t=143 step=83 event seq=88 kind=disk desc=node=1 op=46 kind=replace
+t=143 step=83 io node=1 op=46 kind=replace tag=35 bytes=0
+t=144 step=84 event seq=85 kind=deliver desc=from=1 to=2 kind=storage.response
+t=144 step=84 recv from=1 to=2 kind=storage.response bytes=45
+t=144 step=85 event seq=89 kind=disk desc=node=1 op=47 kind=sync
+t=144 step=85 io node=1 op=47 kind=sync tag=36 bytes=0
+t=145 step=86 event seq=91 kind=disk desc=node=1 op=48 kind=replace
+t=145 step=86 io node=1 op=48 kind=replace tag=37 bytes=0
+t=146 step=87 event seq=92 kind=disk desc=node=1 op=49 kind=sync
+t=146 step=87 io node=1 op=49 kind=sync tag=38 bytes=0
+t=147 step=88 event seq=93 kind=disk desc=node=1 op=50 kind=replace
+t=147 step=88 io node=1 op=50 kind=replace tag=39 bytes=0
+t=148 step=89 event seq=94 kind=disk desc=node=1 op=51 kind=sync
+t=148 step=89 io node=1 op=51 kind=sync tag=40 bytes=0
+t=153 step=90 event seq=90 kind=timer desc=node=2 id=11 tag=1
+t=153 step=90 timer node=2 id=11 tag=1
+t=153 step=90 send from=2 to=1 kind=storage.request bytes=48
+t=156 step=91 event seq=95 kind=deliver desc=from=2 to=1 kind=storage.request
+t=156 step=91 recv from=2 to=1 kind=storage.request bytes=48
+t=157 step=92 event seq=96 kind=disk desc=node=1 op=52 kind=append
+t=157 step=92 io node=1 op=52 kind=append tag=41 bytes=0
+t=158 step=93 event seq=97 kind=disk desc=node=1 op=53 kind=sync
+t=158 step=93 io node=1 op=53 kind=sync tag=42 bytes=0
+t=158 step=93 send from=1 to=2 kind=storage.response bytes=45
+t=162 step=94 event seq=98 kind=deliver desc=from=1 to=2 kind=storage.response
+t=162 step=94 recv from=1 to=2 kind=storage.response bytes=45
+t=164 step=95 event seq=84 kind=scenario desc=chaos
+t=169 step=96 event seq=99 kind=timer desc=node=2 id=12 tag=1
+t=169 step=96 timer node=2 id=12 tag=1
+t=169 step=96 send from=2 to=1 kind=storage.request bytes=56
+t=170 step=97 event seq=101 kind=deliver desc=from=2 to=1 kind=storage.request
+t=170 step=97 recv from=2 to=1 kind=storage.request bytes=56
+t=171 step=98 event seq=102 kind=disk desc=node=1 op=54 kind=append
+t=171 step=98 io node=1 op=54 kind=append tag=43 bytes=0
+t=172 step=99 event seq=103 kind=disk desc=node=1 op=55 kind=sync
+t=172 step=99 io node=1 op=55 kind=sync tag=44 bytes=0
+t=172 step=99 send from=1 to=2 kind=storage.response bytes=45
+t=173 step=100 event seq=105 kind=disk desc=node=1 op=56 kind=replace
+t=173 step=100 io node=1 op=56 kind=replace tag=45 bytes=0
+t=174 step=101 event seq=106 kind=disk desc=node=1 op=57 kind=sync
+t=174 step=101 io node=1 op=57 kind=sync tag=46 bytes=0
+t=175 step=102 event seq=107 kind=disk desc=node=1 op=58 kind=replace
+t=175 step=102 io node=1 op=58 kind=replace tag=47 bytes=0
+t=176 step=103 event seq=100 kind=scenario desc=chaos
+t=176 step=103 crash node=1 epoch=2
+t=176 step=104 event seq=104 kind=deliver desc=from=1 to=2 kind=storage.response
+t=176 step=104 recv from=1 to=2 kind=storage.response bytes=45
+t=176 step=105 event seq=108 kind=disk desc=node=1 op=59 kind=sync
+t=176 step=105 drop disk node=1 op=59 reason=stale
+t=185 step=106 event seq=110 kind=timer desc=node=2 id=13 tag=1
+t=185 step=106 timer node=2 id=13 tag=1
+t=199 step=107 event seq=109 kind=scenario desc=chaos
+t=199 step=107 restart node=1 epoch=2
+t=199 step=107 boot node=1 epoch=2
+t=200 step=108 event seq=111 kind=disk desc=node=1 op=60 kind=list
+t=200 step=108 io node=1 op=60 kind=list tag=1 bytes=222
+t=200 step=109 event seq=112 kind=timer desc=node=2 id=14 tag=1
+t=200 step=109 timer node=2 id=14 tag=1
+t=200 step=109 send from=2 to=1 kind=storage.request bytes=56
+t=201 step=110 event seq=114 kind=disk desc=node=1 op=61 kind=read
+t=201 step=110 io node=1 op=61 kind=read tag=2 bytes=126
+t=202 step=111 event seq=116 kind=disk desc=node=1 op=62 kind=read
+t=202 step=111 io node=1 op=62 kind=read tag=3 bytes=321
+t=203 step=112 event seq=115 kind=deliver desc=from=2 to=1 kind=storage.request
+t=203 step=112 recv from=2 to=1 kind=storage.request bytes=56
+t=203 step=113 event seq=117 kind=disk desc=node=1 op=63 kind=read
+t=203 step=113 io node=1 op=63 kind=read tag=4 bytes=108
+t=204 step=114 event seq=118 kind=disk desc=node=1 op=64 kind=read
+t=204 step=114 io node=1 op=64 kind=read tag=5 bytes=228
+t=205 step=115 event seq=119 kind=disk desc=node=1 op=65 kind=read
+t=205 step=115 io node=1 op=65 kind=read tag=6 bytes=232
+t=206 step=116 event seq=120 kind=disk desc=node=1 op=66 kind=replace
+t=206 step=116 io node=1 op=66 kind=replace tag=7 bytes=0
+t=207 step=117 event seq=121 kind=disk desc=node=1 op=67 kind=sync
+t=207 step=117 io node=1 op=67 kind=sync tag=8 bytes=0
+t=208 step=118 event seq=122 kind=disk desc=node=1 op=68 kind=replace
+t=208 step=118 io node=1 op=68 kind=replace tag=9 bytes=0
+t=209 step=119 event seq=123 kind=disk desc=node=1 op=69 kind=sync
+t=209 step=119 io node=1 op=69 kind=sync tag=10 bytes=0
+t=210 step=120 event seq=124 kind=disk desc=node=1 op=70 kind=replace
+t=210 step=120 io node=1 op=70 kind=replace tag=11 bytes=0
+t=211 step=121 event seq=125 kind=disk desc=node=1 op=71 kind=sync
+t=211 step=121 io node=1 op=71 kind=sync tag=12 bytes=0
+t=212 step=122 event seq=113 kind=scenario desc=chaos
+t=212 step=122 crash node=1 epoch=3
+t=212 step=123 event seq=126 kind=disk desc=node=1 op=72 kind=replace
+t=212 step=123 drop disk node=1 op=72 reason=stale
+t=220 step=124 event seq=4 kind=scenario desc=chaos-restart
+t=220 step=124 restart node=1 epoch=3
+t=220 step=124 boot node=1 epoch=3
+t=220 step=124 send from=2 to=1 kind=storage.request bytes=31
+t=221 step=125 event seq=127 kind=disk desc=node=1 op=73 kind=list
+t=221 step=125 io node=1 op=73 kind=list tag=1 bytes=260
+t=222 step=126 event seq=129 kind=disk desc=node=1 op=74 kind=read
+t=222 step=126 io node=1 op=74 kind=read tag=2 bytes=196
+t=223 step=127 event seq=130 kind=disk desc=node=1 op=75 kind=read
+t=223 step=127 io node=1 op=75 kind=read tag=3 bytes=321
+t=224 step=128 event seq=128 kind=deliver desc=from=2 to=1 kind=storage.request
+t=224 step=128 recv from=2 to=1 kind=storage.request bytes=31
+t=224 step=129 event seq=131 kind=disk desc=node=1 op=76 kind=read
+t=224 step=129 io node=1 op=76 kind=read tag=4 bytes=185
+t=225 step=130 event seq=132 kind=disk desc=node=1 op=77 kind=read
+t=225 step=130 io node=1 op=77 kind=read tag=5 bytes=108
+t=226 step=131 event seq=133 kind=disk desc=node=1 op=78 kind=read
+t=226 step=131 io node=1 op=78 kind=read tag=6 bytes=228
+t=227 step=132 event seq=134 kind=disk desc=node=1 op=79 kind=read
+t=227 step=132 io node=1 op=79 kind=read tag=7 bytes=232
+t=227 step=132 send from=1 to=2 kind=storage.response bytes=45
+t=231 step=133 event seq=135 kind=deliver desc=from=1 to=2 kind=storage.response
+t=231 step=133 recv from=1 to=2 kind=storage.response bytes=45
+t=236 step=134 event seq=136 kind=timer desc=node=2 id=15 tag=1
+t=236 step=134 timer node=2 id=15 tag=1
+t=236 step=134 send from=2 to=1 kind=storage.request bytes=44
+t=240 step=135 event seq=137 kind=deliver desc=from=2 to=1 kind=storage.request
+t=240 step=135 recv from=2 to=1 kind=storage.request bytes=44
+t=241 step=136 event seq=138 kind=disk desc=node=1 op=80 kind=append
+t=241 step=136 io node=1 op=80 kind=append tag=8 bytes=0
+t=242 step=137 event seq=139 kind=disk desc=node=1 op=81 kind=sync
+t=242 step=137 io node=1 op=81 kind=sync tag=9 bytes=0
+t=242 step=137 send from=1 to=2 kind=storage.response bytes=45
+t=243 step=138 event seq=140 kind=deliver desc=from=1 to=2 kind=storage.response
+t=243 step=138 recv from=1 to=2 kind=storage.response bytes=45
+t=251 step=139 event seq=141 kind=timer desc=node=2 id=16 tag=1
+t=251 step=139 timer node=2 id=16 tag=1
+t=251 step=139 send from=2 to=1 kind=storage.request bytes=92
+t=255 step=140 event seq=142 kind=deliver desc=from=2 to=1 kind=storage.request
+t=255 step=140 recv from=2 to=1 kind=storage.request bytes=92
+t=256 step=141 event seq=143 kind=disk desc=node=1 op=82 kind=append
+t=256 step=141 io node=1 op=82 kind=append tag=10 bytes=0
+t=257 step=142 event seq=144 kind=disk desc=node=1 op=83 kind=sync
+t=257 step=142 io node=1 op=83 kind=sync tag=11 bytes=0
+t=257 step=142 send from=1 to=2 kind=storage.response bytes=45
+t=258 step=143 event seq=145 kind=deliver desc=from=1 to=2 kind=storage.response
+t=258 step=143 recv from=1 to=2 kind=storage.response bytes=45
+t=258 step=144 event seq=146 kind=disk desc=node=1 op=84 kind=replace
+t=258 step=144 io node=1 op=84 kind=replace tag=12 bytes=0
+t=259 step=145 event seq=148 kind=disk desc=node=1 op=85 kind=sync
+t=259 step=145 io node=1 op=85 kind=sync tag=13 bytes=0
+t=260 step=146 event seq=149 kind=disk desc=node=1 op=86 kind=replace
+t=260 step=146 io node=1 op=86 kind=replace tag=14 bytes=0
+t=261 step=147 event seq=150 kind=disk desc=node=1 op=87 kind=sync
+t=261 step=147 io node=1 op=87 kind=sync tag=15 bytes=0
+t=262 step=148 event seq=151 kind=disk desc=node=1 op=88 kind=replace
+t=262 step=148 io node=1 op=88 kind=replace tag=16 bytes=0
+t=263 step=149 event seq=152 kind=disk desc=node=1 op=89 kind=sync
+t=263 step=149 io node=1 op=89 kind=sync tag=17 bytes=0
+t=264 step=150 event seq=153 kind=disk desc=node=1 op=90 kind=replace
+t=264 step=150 io node=1 op=90 kind=replace tag=18 bytes=0
+t=265 step=151 event seq=147 kind=timer desc=node=2 id=17 tag=1
+t=265 step=151 timer node=2 id=17 tag=1
+t=265 step=151 send from=2 to=1 kind=storage.request bytes=44
+t=265 step=152 event seq=154 kind=disk desc=node=1 op=91 kind=sync
+t=265 step=152 io node=1 op=91 kind=sync tag=19 bytes=0
+t=268 step=153 event seq=155 kind=deliver desc=from=2 to=1 kind=storage.request
+t=268 step=153 recv from=2 to=1 kind=storage.request bytes=44
+t=269 step=154 event seq=156 kind=disk desc=node=1 op=92 kind=append
+t=269 step=154 io node=1 op=92 kind=append tag=20 bytes=0
+t=270 step=155 event seq=157 kind=disk desc=node=1 op=93 kind=sync
+t=270 step=155 io node=1 op=93 kind=sync tag=21 bytes=0
+t=270 step=155 send from=1 to=2 kind=storage.response bytes=45
+t=271 step=156 event seq=158 kind=deliver desc=from=1 to=2 kind=storage.response
+t=271 step=156 recv from=1 to=2 kind=storage.response bytes=45
+t=279 step=157 event seq=159 kind=timer desc=node=2 id=18 tag=1
+t=279 step=157 timer node=2 id=18 tag=1
+t=279 step=157 send from=2 to=1 kind=storage.request bytes=44
+t=282 step=158 event seq=160 kind=deliver desc=from=2 to=1 kind=storage.request
+t=282 step=158 recv from=2 to=1 kind=storage.request bytes=44
+t=283 step=159 event seq=161 kind=disk desc=node=1 op=94 kind=append
+t=283 step=159 io node=1 op=94 kind=append tag=22 bytes=0
+t=284 step=160 event seq=162 kind=disk desc=node=1 op=95 kind=sync
+t=284 step=160 io node=1 op=95 kind=sync tag=23 bytes=0
+t=284 step=160 send from=1 to=2 kind=storage.response bytes=45
+t=285 step=161 event seq=164 kind=disk desc=node=1 op=96 kind=replace
+t=285 step=161 io node=1 op=96 kind=replace tag=24 bytes=0
+t=286 step=162 event seq=165 kind=disk desc=node=1 op=97 kind=sync
+t=286 step=162 io node=1 op=97 kind=sync tag=25 bytes=0
+t=287 step=163 event seq=163 kind=deliver desc=from=1 to=2 kind=storage.response
+t=287 step=163 recv from=1 to=2 kind=storage.response bytes=45
+t=287 step=164 event seq=166 kind=disk desc=node=1 op=98 kind=replace
+t=287 step=164 io node=1 op=98 kind=replace tag=26 bytes=0
+t=288 step=165 event seq=168 kind=disk desc=node=1 op=99 kind=sync
+t=288 step=165 io node=1 op=99 kind=sync tag=27 bytes=0
+t=289 step=166 event seq=169 kind=disk desc=node=1 op=100 kind=replace
+t=289 step=166 io node=1 op=100 kind=replace tag=28 bytes=0
+t=290 step=167 event seq=170 kind=disk desc=node=1 op=101 kind=sync
+t=290 step=167 io node=1 op=101 kind=sync tag=29 bytes=0
+t=291 step=168 event seq=171 kind=disk desc=node=1 op=102 kind=replace
+t=291 step=168 io node=1 op=102 kind=replace tag=30 bytes=0
+t=292 step=169 event seq=172 kind=disk desc=node=1 op=103 kind=sync
+t=292 step=169 io node=1 op=103 kind=sync tag=31 bytes=0
+t=297 step=170 event seq=167 kind=timer desc=node=2 id=19 tag=1
+t=297 step=170 timer node=2 id=19 tag=1
+t=297 step=170 send from=2 to=1 kind=storage.request bytes=31
+t=299 step=171 event seq=173 kind=deliver desc=from=2 to=1 kind=storage.request
+t=299 step=171 recv from=2 to=1 kind=storage.request bytes=31
+t=299 step=171 send from=1 to=2 kind=storage.response bytes=45
+t=300 step=172 event seq=5 kind=scenario desc=finalize
+t=300 step=172 heal-all
+t=300 step=172 net drop-permille=0
+t=300 step=172 net latency min=1 max=3
+t=300 step=173 event seq=174 kind=deliver desc=from=1 to=2 kind=storage.response
+t=300 step=173 recv from=1 to=2 kind=storage.response bytes=45
+t=307 step=174 event seq=175 kind=timer desc=node=2 id=20 tag=1
+t=307 step=174 timer node=2 id=20 tag=1
+t=307 step=174 send from=2 to=1 kind=storage.request bytes=31
+t=308 step=175 event seq=176 kind=deliver desc=from=2 to=1 kind=storage.request
+t=308 step=175 recv from=2 to=1 kind=storage.request bytes=31
+t=308 step=175 send from=1 to=2 kind=storage.response bytes=45
+t=310 step=176 event seq=177 kind=deliver desc=from=1 to=2 kind=storage.response
+t=310 step=176 recv from=1 to=2 kind=storage.response bytes=45
+t=321 step=177 event seq=178 kind=timer desc=node=2 id=21 tag=1
+t=321 step=177 timer node=2 id=21 tag=1
+t=321 step=177 send from=2 to=1 kind=storage.request bytes=31
+t=324 step=178 event seq=179 kind=deliver desc=from=2 to=1 kind=storage.request
+t=324 step=178 recv from=2 to=1 kind=storage.request bytes=31
+t=324 step=178 send from=1 to=2 kind=storage.response bytes=45
+t=326 step=179 event seq=180 kind=deliver desc=from=1 to=2 kind=storage.response
+t=326 step=179 recv from=1 to=2 kind=storage.response bytes=45
+t=338 step=180 event seq=181 kind=timer desc=node=2 id=22 tag=1
+t=338 step=180 timer node=2 id=22 tag=1
+t=338 step=180 send from=2 to=1 kind=storage.request bytes=31
+t=340 step=181 event seq=182 kind=deliver desc=from=2 to=1 kind=storage.request
+t=340 step=181 recv from=2 to=1 kind=storage.request bytes=31
+t=340 step=181 send from=1 to=2 kind=storage.response bytes=53
+t=343 step=182 event seq=183 kind=deliver desc=from=1 to=2 kind=storage.response
+t=343 step=182 recv from=1 to=2 kind=storage.response bytes=53
+t=354 step=183 event seq=184 kind=timer desc=node=2 id=23 tag=1
+t=354 step=183 timer node=2 id=23 tag=1
+t=354 step=183 send from=2 to=1 kind=storage.request bytes=31
+t=356 step=184 event seq=185 kind=deliver desc=from=2 to=1 kind=storage.request
+t=356 step=184 recv from=2 to=1 kind=storage.request bytes=31
+t=356 step=184 send from=1 to=2 kind=storage.response bytes=45
+t=359 step=185 event seq=186 kind=deliver desc=from=1 to=2 kind=storage.response
+t=359 step=185 recv from=1 to=2 kind=storage.response bytes=45
+t=369 step=186 event seq=187 kind=timer desc=node=2 id=24 tag=1
+t=369 step=186 timer node=2 id=24 tag=1
+t=369 step=186 send from=2 to=1 kind=storage.request bytes=31
+t=370 step=187 event seq=188 kind=deliver desc=from=2 to=1 kind=storage.request
+t=370 step=187 recv from=2 to=1 kind=storage.request bytes=31
+t=370 step=187 send from=1 to=2 kind=storage.response bytes=45
+t=373 step=188 event seq=189 kind=deliver desc=from=1 to=2 kind=storage.response
+t=373 step=188 recv from=1 to=2 kind=storage.response bytes=45
+t=390 step=189 event seq=6 kind=scenario desc=verify

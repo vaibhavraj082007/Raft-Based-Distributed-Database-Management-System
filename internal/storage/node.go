@@ -453,6 +453,8 @@ func (n *Node) View() View {
 		Recovering:         n.recovering,
 		Phase:              n.phase,
 		Busy:               n.busy,
+		Inflight:           n.inflight != nil,
+		QueueDepth:         len(n.queue),
 		NextBatchSeq:       n.nextBatchSeq,
 		LastAppliedSeq:     n.lastAppliedSeq,
 		LastDurableSeq:     n.lastDurableSeq,

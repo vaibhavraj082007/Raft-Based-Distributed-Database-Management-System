@@ -166,6 +166,8 @@ type View struct {
 	Recovering         bool
 	Phase              Phase
 	Busy               bool
+	Inflight           bool
+	QueueDepth         int
 	NextBatchSeq       uint64
 	LastAppliedSeq     uint64
 	LastDurableSeq     uint64
