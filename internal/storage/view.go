@@ -39,6 +39,11 @@ func (n *Node) Snapshot() []byte {
 	b = appendU64(b, n.manifestGeneration)
 	b = appendU64(b, n.nextSSTID)
 	b = appendU64(b, n.nextWALID)
+	b = appendU64(b, n.manifestAppliedIndex)
+	b = appendU64(b, n.immutableMaxSeq)
+	b = appendU64(b, n.immutableMaxApplied)
+	b = appendU64(b, n.flushes)
+	b = appendU64(b, n.compactions)
 	b = appendU64(b, n.currentWAL)
 	b = appendU64(b, uint64(n.currentWALSize))
 	b = appendU64(b, n.walTruncations)
@@ -49,17 +54,39 @@ func (n *Node) Snapshot() []byte {
 	}
 
 	// Active memtable entries in key order.
-	b = appendU32(b, uint32(len(n.state.entries)))
-	for _, e := range n.state.entries {
-		b = appendBytes(b, e.key)
-		if e.value == nil {
-			b = append(b, 2)
-			b = appendU32(b, 0)
-		} else {
-			b = append(b, 1)
-			b = appendBytes(b, e.value)
-		}
-		b = appendU64(b, e.seq)
+	b = appendMemtableState(b, n.state)
+	// Immutable memtable, if a flush is in progress.
+	if n.immutable == nil {
+		b = append(b, 0)
+	} else {
+		b = append(b, 1)
+		b = appendMemtableState(b, n.immutable)
+	}
+
+	// Live tables in ID order.
+	b = appendU32(b, uint32(len(n.tables)))
+	for _, t := range n.tables {
+		b = appendTableInfoState(b, t.info)
+	}
+
+	// Pending flush/compaction state. The raw manifest bytes capture the
+	// generation, watermark, and table set that will be committed.
+	if n.pendingFlush == nil {
+		b = append(b, 0)
+	} else {
+		b = append(b, 1)
+		b = appendTableInfoState(b, n.pendingFlush.info)
+		b = appendU64(b, n.pendingFlush.maxSeq)
+		b = appendU64(b, n.pendingFlush.maxApplied)
+		b = appendBytes(b, n.pendingFlush.manifestData)
+	}
+	if n.pendingCompact == nil {
+		b = append(b, 0)
+	} else {
+		b = append(b, 1)
+		b = appendTableInfoState(b, n.pendingCompact.info)
+		b = appendU32(b, uint32(len(n.pendingCompact.entries)))
+		b = appendBytes(b, n.pendingCompact.manifestData)
 	}
 
 	// Recovered/live WAL segments in ID order.
@@ -146,4 +173,33 @@ func appendString(b []byte, s string) []byte {
 func appendBytes(b []byte, v []byte) []byte {
 	b = appendU32(b, uint32(len(v)))
 	return append(b, v...)
+}
+
+func appendMemtableState(b []byte, m *memtable) []byte {
+	b = appendU32(b, uint32(len(m.entries)))
+	for _, e := range m.entries {
+		b = appendBytes(b, e.key)
+		if e.value == nil {
+			b = append(b, 2)
+			b = appendU32(b, 0)
+		} else {
+			b = append(b, 1)
+			b = appendBytes(b, e.value)
+		}
+		b = appendU64(b, e.seq)
+	}
+	return b
+}
+
+func appendTableInfoState(b []byte, t TableInfo) []byte {
+	b = appendU64(b, t.ID)
+	b = appendU64(b, t.MinSeq)
+	b = appendU64(b, t.MaxSeq)
+	b = appendU32(b, t.EntryCount)
+	b = appendU32(b, t.TombstoneCount)
+	b = appendU64(b, t.FileSize)
+	b = appendU64(b, t.ContentHash)
+	b = appendBytes(b, t.SmallestKey)
+	b = appendBytes(b, t.LargestKey)
+	return b
 }

@@ -1,15 +1,16 @@
 # Stage 3 — Deterministic WAL + LSM Storage Engine
 
-**Status:** Approved 2026-12-01. 3A implemented, gate passing, awaiting review.
-3B and 3C not started.
+**Status:** Approved 2026-12-01. 3A complete and approved.
+3B complete and approved. 3C not started.
 **Date:** 2026-11-28.
 **Scope:** A deterministic, crash-safe write-ahead log and LSM-tree storage
 engine in `internal/storage`, a `storage` chaos scenario, per-step oracle
 invariants, a reviewed golden trace, and a 10,000-seed stress target.
 **Depends on:** Stage 2 complete and approved (commit `c8bac13`).
 **Approval gate:** The plan was approved on 2026-12-01. Implementation proceeds
-one sub-phase at a time: 3A, gate; 3B, gate; 3C, gate. 3A is implemented and
-awaiting review; no 3B or 3C code is written until 3A is approved.
+one sub-phase at a time: 3A, gate; 3B, gate; 3C, gate. 3A is complete and
+approved; 3B is complete and approved. No 3C code is written until the 3B
+checkpoint is committed.
 
 ---
 
@@ -1579,6 +1580,6 @@ Before implementation starts, the user approves:
 - [ ] The `sim-storage`, `stress-storage`, and `golden-stage3` targets.
 - [ ] The Stage 3 bug-log policy starting at `S3-001`.
 
-After approval, implementation starts with 3A only. No 3B or 3C code is written
-until the 3A gate passes.
+The plan was approved on 2026-12-01. 3A is complete and approved; 3B is
+complete and approved; 3C has not started.
 

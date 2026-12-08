@@ -165,6 +165,39 @@ func (e *testEnv) completeAll(t *testing.T, n *Node) {
 	}
 }
 
+// completeUntilPhase delivers I/O until the node is waiting in phase p. The
+// operation that would leave p is left pending, so a test can crash exactly at
+// that boundary.
+func (e *testEnv) completeUntilPhase(t *testing.T, n *Node, p Phase) {
+	t.Helper()
+	for i := 0; i < 10000; i++ {
+		if n.View().Phase == p {
+			return
+		}
+		if e.pending() == 0 {
+			t.Fatalf("testEnv: phase %s not reached; node is %s", p, n.View().Phase)
+		}
+		e.completeNext(t, n)
+	}
+	t.Fatalf("testEnv: phase %s not reached", p)
+}
+
+func lastResponse(t *testing.T, env *testEnv) Response {
+	t.Helper()
+	if len(env.sent) == 0 {
+		t.Fatalf("no responses sent")
+	}
+	msg := env.sent[len(env.sent)-1]
+	if msg.kind != KindResponse {
+		t.Fatalf("message kind %q, want %q", msg.kind, KindResponse)
+	}
+	resp, err := DecodeResponse(msg.payload)
+	if err != nil {
+		t.Fatalf("DecodeResponse: %v", err)
+	}
+	return resp
+}
+
 // crash reverts visible state to the durable state and cancels in-flight
 // operations, matching the simulator's crash model. Files that were created but
 // never synced remain as zero-length files, just as they do on the sim disk.

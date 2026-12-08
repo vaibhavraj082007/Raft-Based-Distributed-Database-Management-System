@@ -13,9 +13,8 @@ type memEntry struct {
 	seq   uint64
 }
 
-// memtable is a deterministic sorted key/value state. Stage 3A uses it as the
-// WAL-replayed state; Stage 3B extends the same type with active/immutable
-// lifecycle and flush accounting.
+// memtable is a deterministic sorted key/value state. Stage 3B uses one active
+// memtable plus at most one immutable memtable while a flush is in progress.
 type memtable struct {
 	entries    []memEntry
 	nbytes     int

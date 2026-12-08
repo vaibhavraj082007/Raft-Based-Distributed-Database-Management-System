@@ -68,9 +68,7 @@ type Config struct {
 	OnDurable func(Batch)
 }
 
-// TableInfo is the manifest metadata for one live SSTable. Stage 3A never
-// creates tables; the type is defined here because View is part of the actor
-// contract.
+// TableInfo is the manifest metadata for one live SSTable.
 type TableInfo struct {
 	ID             uint64
 	MinSeq         uint64

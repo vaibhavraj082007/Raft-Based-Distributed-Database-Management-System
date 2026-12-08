@@ -383,7 +383,7 @@ func TestPhaseCountsCoverage(t *testing.T) {
 		}
 	}
 	if v.PhaseCounts[PhaseFlushWrite] != 0 || v.PhaseCounts[PhaseCompactWrite] != 0 {
-		t.Errorf("stage 3A entered a 3B phase: %v", v.PhaseCounts)
+		t.Errorf("below-threshold run entered a flush/compaction phase: %v", v.PhaseCounts)
 	}
 }
 

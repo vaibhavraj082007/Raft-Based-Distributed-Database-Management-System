@@ -296,8 +296,10 @@ func TestRecoveryMalformedNamesFail(t *testing.T) {
 		{"zero WAL", "wal-000000.log"},
 		{"WAL prefix without suffix", "wal-notes"},
 		{"WAL with extra suffix", "wal-000001.log.bak"},
-		{"SSTable in 3A", "sst-000001.sst"},
-		{"manifest in 3A", "MANIFEST"},
+		{"malformed SSTable", "sst-1.sst"},
+		{"zero SSTable", "sst-000000.sst"},
+		{"SSTable without manifest", "sst-000001.sst"},
+		{"short manifest", "MANIFEST"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

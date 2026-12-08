@@ -67,6 +67,16 @@ type Node struct {
 	state *memtable
 	live  map[string]Entry
 
+	immutable            *memtable
+	immutableMaxSeq      uint64
+	immutableMaxApplied  uint64
+	tables               []*tableState
+	manifestAppliedIndex uint64
+	pendingFlush         *flushState
+	pendingCompact       *compactState
+	flushes              uint64
+	compactions          uint64
+
 	currentWAL     uint64
 	currentWALSize int
 	wals           []walSegmentState
@@ -175,14 +185,38 @@ func (n *Node) HandleIO(ev sim.IOEvent) {
 	switch n.phase {
 	case PhaseRecoverList:
 		n.handleRecoverList(ev)
+	case PhaseRecoverManifest:
+		n.handleRecoverManifest(ev)
+	case PhaseRecoverTable:
+		n.handleRecoverTable(ev)
 	case PhaseRecoverWAL:
 		n.handleRecoverWAL(ev)
 	case PhaseRecoverRewrite:
 		n.handleRecoverRewrite(ev)
+	case PhaseRecoverInitialManifestWrite:
+		n.handleRecoverInitialManifestWrite(ev)
+	case PhaseRecoverInitialManifestSync:
+		n.handleRecoverInitialManifestSync(ev)
 	case PhaseWALAppend:
 		n.handleWALAppend(ev)
 	case PhaseWALSync:
 		n.handleWALSync(ev)
+	case PhaseFlushWrite:
+		n.handleFlushWrite(ev)
+	case PhaseFlushSync:
+		n.handleFlushSync(ev)
+	case PhaseFlushManifestWrite:
+		n.handleFlushManifestWrite(ev)
+	case PhaseFlushManifestSync:
+		n.handleFlushManifestSync(ev)
+	case PhaseCompactWrite:
+		n.handleCompactWrite(ev)
+	case PhaseCompactSync:
+		n.handleCompactSync(ev)
+	case PhaseCompactManifestWrite:
+		n.handleCompactManifestWrite(ev)
+	case PhaseCompactManifestSync:
+		n.handleCompactManifestSync(ev)
 	default:
 		panic(fmt.Sprintf("storage: node %d received I/O in phase %s", n.id, n.phase))
 	}
@@ -228,6 +262,10 @@ func (n *Node) handleWALSync(ev sim.IOEvent) {
 		AppliedIndex: n.appliedIndex,
 	})
 	n.inflight = nil
+	if n.flushDue() {
+		n.startFlush()
+		return
+	}
 	n.busy = false
 	n.idle()
 	n.processQueue()
@@ -258,12 +296,32 @@ func (n *Node) respondGet(from sim.NodeID, req Request) {
 		RequestID:    req.RequestID,
 		AppliedIndex: n.appliedIndex,
 	}
-	if e, ok := n.state.get(req.Key); ok && e.value != nil {
+	if e, ok := n.lookup(req.Key); ok && e.value != nil {
 		resp.Found = true
 		resp.Value = cloneValue(e.value)
 		resp.BatchSeq = e.seq
 	}
 	n.sendResponse(from, resp)
+}
+
+// lookup resolves a key newest-to-oldest: active memtable, immutable memtable,
+// then live SSTables descending by table ID. A tombstone is returned as a
+// found entry so the caller can distinguish it from a missing key.
+func (n *Node) lookup(key []byte) (memEntry, bool) {
+	if e, ok := n.state.get(key); ok {
+		return e, true
+	}
+	if n.immutable != nil {
+		if e, ok := n.immutable.get(key); ok {
+			return e, true
+		}
+	}
+	for i := len(n.tables) - 1; i >= 0; i-- {
+		if e, ok := tableGet(n.tables[i], key); ok {
+			return e, true
+		}
+	}
+	return memEntry{}, false
 }
 
 func (n *Node) startWrite(from sim.NodeID, req Request) {
@@ -382,6 +440,13 @@ func requestKindName(k RequestKind) string {
 // View returns a copy of the node's observable state. It never consumes
 // randomness and never exposes internal slices.
 func (n *Node) View() View {
+	tombstones := n.state.tombstoneCount()
+	immEntries, immBytes := 0, 0
+	if n.immutable != nil {
+		immEntries = n.immutable.entryCount()
+		immBytes = n.immutable.sizeBytes()
+		tombstones += n.immutable.tombstoneCount()
+	}
 	v := View{
 		ID:                 n.id,
 		Incarnation:        n.incarnation,
@@ -398,9 +463,13 @@ func (n *Node) View() View {
 		NextWALID:          n.nextWALID,
 		ActiveEntries:      n.state.entryCount(),
 		ActiveBytes:        n.state.sizeBytes(),
-		TombstoneCount:     n.state.tombstoneCount(),
+		ImmutableEntries:   immEntries,
+		ImmutableBytes:     immBytes,
+		TombstoneCount:     tombstones,
 		KV:                 make(map[string]Entry, len(n.live)),
 		PhaseCounts:        append([]uint64(nil), n.phaseCounts...),
+		Flushes:            n.flushes,
+		Compactions:        n.compactions,
 		WALTruncations:     n.walTruncations,
 		LastRecoveryNote:   n.lastRecoveryNote,
 		UnknownFiles:       append([]string(nil), n.unknownFiles...),
@@ -408,6 +477,12 @@ func (n *Node) View() View {
 	for k, e := range n.live {
 		v.KV[k] = cloneEntry(e)
 	}
+	v.Tables = make([]TableInfo, len(n.tables))
+	for i, t := range n.tables {
+		v.Tables[i] = cloneTableInfo(t.info)
+		tombstones += int(t.info.TombstoneCount)
+	}
+	v.TombstoneCount = tombstones
 	v.WAL = make([]WALInfo, len(n.wals))
 	for i, w := range n.wals {
 		v.WAL[i] = WALInfo{
