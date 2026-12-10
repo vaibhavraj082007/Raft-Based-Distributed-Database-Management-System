@@ -102,7 +102,7 @@ func (n *Node) handleFlushWrite(sim.IOEvent) {
 		panic(fmt.Sprintf("storage: node %d flush write completion without a flush", n.id))
 	}
 	tag := n.issue(PhaseFlushSync, sim.IOSync)
-	n.env.Sync(tag)
+	n.env.SyncFile(tag, sstName(n.pendingFlush.id))
 }
 
 func (n *Node) handleFlushSync(sim.IOEvent) {
@@ -118,7 +118,7 @@ func (n *Node) handleFlushManifestWrite(sim.IOEvent) {
 		panic(fmt.Sprintf("storage: node %d flush manifest write completion without a flush", n.id))
 	}
 	tag := n.issue(PhaseFlushManifestSync, sim.IOSync)
-	n.env.Sync(tag)
+	n.env.SyncFile(tag, manifestFile)
 }
 
 // handleFlushManifestSync is the flush commit point. Only after the manifest

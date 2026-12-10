@@ -119,11 +119,13 @@ func (n *Node) handleClientRequest(msg sim.Message) {
 	}
 
 	if n.role != Leader {
-		n.sendClientResponse(req.ClientID, ClientResponse{
-			Term:     n.currentTerm,
-			Accepted: false,
-			LeaderID: n.leaderID,
-		})
+		if !n.cfg.SuppressClientResponses {
+			n.sendClientResponse(req.ClientID, ClientResponse{
+				Term:     n.currentTerm,
+				Accepted: false,
+				LeaderID: n.leaderID,
+			})
+		}
 		return
 	}
 
@@ -135,4 +137,25 @@ func (n *Node) handleClientRequest(msg sim.Message) {
 
 func (n *Node) sendClientResponse(client sim.NodeID, resp ClientResponse) {
 	n.env.Send(client, KindClientResponse, encodeClientResponse(resp))
+}
+
+// DecodeClientRequest parses the deterministic client request payload stored
+// in a committed Raft entry. A malformed payload is an internal invariant
+// violation and panics; untrusted client input is decoded by Raft's message
+// path before it can reach the log.
+func DecodeClientRequest(payload []byte) ClientRequest {
+	return decodeClientRequest(payload)
+}
+
+// PendingClient reports the client reference recorded for a leader-proposed
+// entry. It is valid after the entry is applied and before AckClient.
+func (n *Node) PendingClient(index uint64) (sim.NodeID, uint64, bool) {
+	ref, ok := n.pendingClients[index]
+	return ref.ClientID, ref.Seq, ok
+}
+
+// AckClient removes the pending reference for an applied entry. It is
+// idempotent and must be called after the embedder has responded.
+func (n *Node) AckClient(index uint64) {
+	delete(n.pendingClients, index)
 }

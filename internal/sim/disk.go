@@ -107,7 +107,11 @@ func (d *disk) complete(op diskOp) error {
 		f := d.file(op.name)
 		f.visible = cloneBytes(op.data)
 	case IOSync:
-		for _, f := range d.files {
+		if op.name == "" {
+			for _, f := range d.files {
+				f.durable = cloneBytes(f.visible)
+			}
+		} else if f := d.files[op.name]; f != nil {
 			f.durable = cloneBytes(f.visible)
 		}
 	case IOList:

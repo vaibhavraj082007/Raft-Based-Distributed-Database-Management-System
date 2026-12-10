@@ -238,7 +238,7 @@ func (n *Node) handleWALAppend(ev sim.IOEvent) {
 	n.currentWALSize = seg.size
 
 	tag := n.issue(PhaseWALSync, sim.IOSync)
-	n.env.Sync(tag)
+	n.env.SyncFile(tag, walSegmentName(n.inflight.segment))
 }
 
 func (n *Node) handleWALSync(ev sim.IOEvent) {
@@ -440,6 +440,16 @@ func requestKindName(k RequestKind) string {
 // View returns a copy of the node's observable state. It never consumes
 // randomness and never exposes internal slices.
 func (n *Node) View() View {
+	return n.view(true)
+}
+
+// Summary returns the scalar fields of View without copying the logical KV,
+// tables, or WAL lists. Embedded actors call it when they only need counters.
+func (n *Node) Summary() View {
+	return n.view(false)
+}
+
+func (n *Node) view(full bool) View {
 	tombstones := n.state.tombstoneCount()
 	immEntries, immBytes := 0, 0
 	if n.immutable != nil {
@@ -468,14 +478,17 @@ func (n *Node) View() View {
 		ImmutableEntries:   immEntries,
 		ImmutableBytes:     immBytes,
 		TombstoneCount:     tombstones,
-		KV:                 make(map[string]Entry, len(n.live)),
-		PhaseCounts:        append([]uint64(nil), n.phaseCounts...),
 		Flushes:            n.flushes,
 		Compactions:        n.compactions,
 		WALTruncations:     n.walTruncations,
 		LastRecoveryNote:   n.lastRecoveryNote,
-		UnknownFiles:       append([]string(nil), n.unknownFiles...),
 	}
+	if !full {
+		return v
+	}
+	v.KV = make(map[string]Entry, len(n.live))
+	v.PhaseCounts = append([]uint64(nil), n.phaseCounts...)
+	v.UnknownFiles = append([]string(nil), n.unknownFiles...)
 	for k, e := range n.live {
 		v.KV[k] = cloneEntry(e)
 	}

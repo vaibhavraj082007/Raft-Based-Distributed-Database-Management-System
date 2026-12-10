@@ -7,10 +7,12 @@ import (
 )
 
 const (
-	logFile         = "raft.log"
-	maxLogFileSize  = 4 << 20
-	maxEntryBytes   = 4096
-	maxClientBytes  = 1024
+	logFile        = "raft.log"
+	maxLogFileSize = 4 << 20
+	maxEntryBytes  = 4096
+	// maxClientBytes leaves room for the 16-byte EncodeClientRequest envelope
+	// inside maxEntryBytes. Stage 4 KV commands are capped at 4000 bytes.
+	maxClientBytes  = 4080
 	tagRecoverLog   = uint64(2)
 	logRecordHeader = 24
 	minEntryBytes   = 8 + 8 + 1 + 1 + 4

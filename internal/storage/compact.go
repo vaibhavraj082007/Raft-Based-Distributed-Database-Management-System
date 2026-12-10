@@ -124,7 +124,7 @@ func (n *Node) handleCompactWrite(sim.IOEvent) {
 		panic(fmt.Sprintf("storage: node %d compaction write completion without a compaction", n.id))
 	}
 	tag := n.issue(PhaseCompactSync, sim.IOSync)
-	n.env.Sync(tag)
+	n.env.SyncFile(tag, sstName(n.pendingCompact.info.ID))
 }
 
 func (n *Node) handleCompactSync(sim.IOEvent) {
@@ -140,7 +140,7 @@ func (n *Node) handleCompactManifestWrite(sim.IOEvent) {
 		panic(fmt.Sprintf("storage: node %d compaction manifest write completion without a compaction", n.id))
 	}
 	tag := n.issue(PhaseCompactManifestSync, sim.IOSync)
-	n.env.Sync(tag)
+	n.env.SyncFile(tag, manifestFile)
 }
 
 // handleCompactManifestSync is the compaction commit point.

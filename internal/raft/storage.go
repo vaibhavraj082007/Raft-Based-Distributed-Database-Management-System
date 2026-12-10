@@ -162,12 +162,14 @@ func (n *Node) continueLogPersist(p *pendingPersist) {
 				n.id, n.role, n.currentTerm, entry.Term))
 		}
 		n.pendingClients[entry.Index] = clientRef{ClientID: p.request.clientID, Seq: p.request.clientSeq}
-		n.sendClientResponse(p.request.clientID, ClientResponse{
-			Term:     n.currentTerm,
-			Accepted: true,
-			LeaderID: n.id,
-			Index:    entry.Index,
-		})
+		if !n.cfg.SuppressClientResponses {
+			n.sendClientResponse(p.request.clientID, ClientResponse{
+				Term:     n.currentTerm,
+				Accepted: true,
+				LeaderID: n.id,
+				Index:    entry.Index,
+			})
+		}
 		n.advanceCommit()
 		n.broadcastAppendEntries()
 		n.scheduleHeartbeatTimer()

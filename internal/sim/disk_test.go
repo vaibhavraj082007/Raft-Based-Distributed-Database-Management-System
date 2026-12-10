@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -291,5 +292,121 @@ func TestDiskReadMissingFile(t *testing.T) {
 	}
 	if ev.Err != nil || len(ev.Data) != 0 {
 		t.Fatalf("read missing file: data=%q err=%v", ev.Data, ev.Err)
+	}
+}
+
+func TestSyncFileSyncsOnlyNamedFile(t *testing.T) {
+	s, p, sink := bootIOProbe(t, Config{Seed: 30})
+	(*p).env.Append(1, "a", []byte("durable-a"))
+	(*p).env.Append(2, "b", []byte("volatile-b"))
+	(*p).env.SyncFile(3, "a")
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Crash(1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restart(1); err != nil {
+		t.Fatal(err)
+	}
+	(*p).env.Read(4, "a", 0, 100)
+	(*p).env.Read(5, "b", 0, 100)
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	gotA, _ := findIO(*sink, 4)
+	if string(gotA.Data) != "durable-a" {
+		t.Fatalf("file a after crash = %q, want durable-a", gotA.Data)
+	}
+	gotB, _ := findIO(*sink, 5)
+	if len(gotB.Data) != 0 {
+		t.Fatalf("file b after crash = %q, want empty", gotB.Data)
+	}
+}
+
+func TestSyncFileMissingFile(t *testing.T) {
+	s, p, sink := bootIOProbe(t, Config{Seed: 31})
+	(*p).env.Append(1, "a", []byte("volatile"))
+	(*p).env.SyncFile(2, "missing")
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	ev, ok := findIO(*sink, 2)
+	if !ok {
+		t.Fatal("sync completion did not arrive")
+	}
+	if ev.Err != nil {
+		t.Fatalf("sync missing file: %v", ev.Err)
+	}
+	if err := s.Crash(1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restart(1); err != nil {
+		t.Fatal(err)
+	}
+	(*p).env.Read(3, "a", 0, 100)
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := findIO(*sink, 3)
+	if len(got.Data) != 0 {
+		t.Fatalf("unnamed file was synced: %q", got.Data)
+	}
+}
+
+func TestSyncStillSyncsAllFiles(t *testing.T) {
+	s, p, sink := bootIOProbe(t, Config{Seed: 32})
+	(*p).env.Append(1, "a", []byte("a"))
+	(*p).env.Append(2, "b", []byte("b"))
+	(*p).env.Sync(3)
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Crash(1); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Restart(1); err != nil {
+		t.Fatal(err)
+	}
+	(*p).env.Read(4, "a", 0, 10)
+	(*p).env.Read(5, "b", 0, 10)
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	gotA, _ := findIO(*sink, 4)
+	gotB, _ := findIO(*sink, 5)
+	if string(gotA.Data) != "a" || string(gotB.Data) != "b" {
+		t.Fatalf("files after crash = %q/%q, want a/b", gotA.Data, gotB.Data)
+	}
+}
+
+func TestSyncFileTraceOp(t *testing.T) {
+	s := mustNew(t, Config{Seed: 33})
+	p, sink := installIOProbe(t, s, 1, nil)
+	mustStart(t, s)
+	if err := s.RunUntil(0); err != nil {
+		t.Fatal(err)
+	}
+	(*p).env.Append(1, "a", []byte("x"))
+	(*p).env.SyncFile(2, "a")
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatal(err)
+	}
+	ev, ok := findIO(*sink, 2)
+	if !ok {
+		t.Fatal("sync completion did not arrive")
+	}
+	if ev.Op != IOSync {
+		t.Fatalf("completion op = %q, want %q", ev.Op, IOSync)
+	}
+	found := false
+	for _, line := range s.TraceTail(20) {
+		if strings.Contains(line, "io node=1 op=2 kind=sync tag=2 bytes=0") {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("trace does not contain sync completion: %v", s.TraceTail(20))
 	}
 }

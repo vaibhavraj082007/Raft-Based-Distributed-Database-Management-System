@@ -17,12 +17,16 @@ failure.
 
 **Stage 3 — storage engine — Complete (approved 2026-12-08).**
 
+**Stage 4 — linearizable replicated KV — Planned, awaiting approval.**
+
 The Stage 1 simulator, chaos scenario, CLI, golden trace, and full test suite are
 approved and pushed. Stage 2's 5-node Raft implementation, Troublemaker scenario,
 invariants, golden trace, and 10,000-seed stress run are approved and pushed.
 Stage 1 is specified in [PLAN.md](PLAN.md); Stage 2 is specified in
 [PLAN_STAGE2.md](PLAN_STAGE2.md); Stage 3 is specified in
-[PLAN_STAGE3.md](PLAN_STAGE3.md).
+[PLAN_STAGE3.md](PLAN_STAGE3.md); Stage 4 is specified in
+[PLAN_STAGE4.md](PLAN_STAGE4.md). No Stage 4 implementation code has been
+written; the plan is awaiting approval.
 
 Sub-phase 2A implements actor-based leader election, empty `AppendEntries`
 heartbeats, crash-safe `currentTerm`/`votedFor` persistence, and the per-step
@@ -132,7 +136,7 @@ The Stage 2 verification matrix and gate commands are in
 | 1 | Deterministic simulator (clock, network, disk, RNG, trace, invariants) | `internal/sim` | Complete (approved) |
 | 2 | Raft (election and replication, Raft paper Figure 2) | `internal/raft` | Complete (approved 2026-11-28) |
 | 3 | Storage engine (WAL, then LSM-tree) | `internal/storage` | Complete (approved 2026-12-08) |
-| 4 | Linearizable KV API with client request ID deduplication | `internal/kv` | Not started |
+| 4 | Linearizable KV API with client request ID deduplication | `internal/kv` | Planned (awaiting approval) |
 | 5 | Sharding, multi-shard transactions | TBD | Not started |
 | 6 | Tiny SQL layer, React + WebSocket dashboard | TBD | Not started |
 
@@ -146,6 +150,7 @@ Simulation code is single-threaded and event-driven.
 ├── PLAN.md                 # Stage 1 specification
 ├── PLAN_STAGE2.md          # Stage 2 Raft specification
 ├── PLAN_STAGE3.md          # Stage 3 storage specification (complete)
+├── PLAN_STAGE4.md          # Stage 4 replicated KV specification (awaiting approval)
 ├── README.md
 ├── Makefile
 ├── go.mod
@@ -155,15 +160,18 @@ Simulation code is single-threaded and event-driven.
 │   ├── sim/                # event queue, RNG, network, disk, trace, invariants
 │   ├── raft/               # Stage 2 Raft (2A election, 2B replication, 2C invariants)
 │   ├── storage/            # Stage 3 WAL + LSM engine, oracle, and invariants
-│   ├── kv/                 # later
-│   └── scenarios/          # ping + raft Troublemaker + storage chaos scenarios
+│   ├── kv/                 # Stage 4 replicated KV (planned)
+│   └── scenarios/          # ping + raft + storage + kv/bank scenarios
 ├── testdata/
 │   ├── stage1/
 │   │   └── ping-seed-42.trace
 │   ├── stage2/
 │   │   └── raft-seed-42.trace
-│   └── stage3/
-│       └── storage-seed-42.trace
+│   ├── stage3/
+│   │   └── storage-seed-42.trace
+│   └── stage4/             # generated in Stage 4C
+│       ├── kv-seed-42.trace
+│       └── bank-seed-42.trace
 ```
 
 Stage 1 includes a frozen SplitMix64 PRNG, stable `(tick, sequence)` event
@@ -269,12 +277,33 @@ Stage 3 is split into three independently testable gates, specified in
 
 3A, 3B, and 3C are complete and approved. Stage 3 is complete.
 
+## Stage 4 plan (awaiting approval)
+
+Stage 4 wires the approved Raft and storage actors into one linearizable
+replicated KV store, specified in [PLAN_STAGE4.md](PLAN_STAGE4.md). It is split
+into three independently testable gates:
+
+- **4A — Integration and dedup:** one simulator node per KV replica with
+  namespaced `raft/` and `store/` files, per-file `SyncFile`, storage-first boot,
+  deterministic genesis, embedded Raft with response suppression, the
+  apply/durable queue pipeline, and atomic exactly-once dedup records.
+- **4B — Linearizable reads and Porcupine:** log-serialized reads, timer-driven
+  client retries with stable sequences, a KV history recorder, and a
+  test-only Porcupine model that must accept real histories and reject
+  perturbed ones.
+- **4C — KV and bank chaos:** the full `kv` and `bank` scenarios, 100-account
+  conservation, ledger replay, five-replica convergence, golden traces,
+  negative invariant tests, and 10,000-seed stress targets for both scenarios.
+
+The plan is awaiting approval; no Stage 4 implementation code has been written.
+
 ## Bug log
 
 Every bug found by the simulator must be recorded here before its fix is
 accepted. The seed, scenario, and regression test are mandatory. Stage 2 bugs
-are appended as `S2-00N`; Stage 3 bugs are appended as `S3-00N` with the same
-fields. The Stage 1 entry below remains as the first record.
+are appended as `S2-00N`; Stage 3 bugs are appended as `S3-00N`; Stage 4 bugs
+will be appended as `S4-00N` with the same fields. The Stage 1 entry below
+remains as the first record.
 
 | ID | Stage | Scenario | Seed | Symptom | Root cause | Fix | Regression test |
 |----|------:|----------|-----:|---------|------------|-----|-----------------|
@@ -296,6 +325,8 @@ For Stage 2, each of 2A, 2B, and 2C has its own gate and verification commands
 in [PLAN_STAGE2.md](PLAN_STAGE2.md). The full 10,000-seed stress run was required
 before Stage 2 was approved. Stage 3 follows the same rule: 3A, 3B, and 3C each
 have a gate in [PLAN_STAGE3.md](PLAN_STAGE3.md). The 3C gate and 10,000-seed
-storage stress run passed; Stage 3 is complete and approved.
+storage stress run passed; Stage 3 is complete and approved. Stage 4 follows the
+same pattern with 4A, 4B, and 4C gates in
+[PLAN_STAGE4.md](PLAN_STAGE4.md); the plan is awaiting approval.
 
 No code for a later stage is written early.

@@ -96,6 +96,13 @@ func (e *testEnv) Sync(tag uint64) {
 	e.issued = append(e.issued, testIOOp{op: sim.IOSync, tag: tag})
 }
 
+func (e *testEnv) SyncFile(tag uint64, name string) {
+	if name == "" {
+		panic("testEnv: SyncFile requires a file name")
+	}
+	e.issued = append(e.issued, testIOOp{op: sim.IOSync, tag: tag, name: name})
+}
+
 func (e *testEnv) List(tag uint64) {
 	e.issued = append(e.issued, testIOOp{op: sim.IOList, tag: tag})
 }
@@ -133,8 +140,12 @@ func (e *testEnv) completeNext(t *testing.T, n *Node) testIOOp {
 	case sim.IOReplace:
 		e.visible[op.name] = cloneValue(op.data)
 	case sim.IOSync:
-		for name, b := range e.visible {
-			e.durable[name] = cloneValue(b)
+		if op.name == "" {
+			for name, b := range e.visible {
+				e.durable[name] = cloneValue(b)
+			}
+		} else if b, ok := e.visible[op.name]; ok {
+			e.durable[op.name] = cloneValue(b)
 		}
 	case sim.IOList:
 		names := make([]string, 0, len(e.visible))

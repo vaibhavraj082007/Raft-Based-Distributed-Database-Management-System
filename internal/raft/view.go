@@ -62,9 +62,9 @@ func (n *Node) Snapshot() []byte {
 		n.lastApplied, n.durableLastIndex, n.logBytes, n.recovering,
 		n.metaRecovered, n.logRecovered, n.busy, n.nextIO,
 		n.electionTimer, n.heartbeatTimer, n.selfVoted)
-	fmt.Fprintf(&b, "cfg hb=%d emin=%d emax=%d maxappend=%d\n",
+	fmt.Fprintf(&b, "cfg hb=%d emin=%d emax=%d maxappend=%d suppress=%t\n",
 		n.cfg.HeartbeatInterval, n.cfg.ElectionTimeoutMin, n.cfg.ElectionTimeoutMax,
-		n.cfg.MaxAppendEntries)
+		n.cfg.MaxAppendEntries, n.cfg.SuppressClientResponses)
 	fmt.Fprintf(&b, "peers %d", len(n.peers))
 	for _, peer := range n.peers {
 		fmt.Fprintf(&b, " %d", peer)

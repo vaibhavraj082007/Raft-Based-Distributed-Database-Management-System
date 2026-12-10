@@ -287,13 +287,15 @@ func (n *Node) apply() {
 		}
 		if n.role == Leader {
 			if ref, ok := n.pendingClients[entry.Index]; ok {
-				n.sendClientResponse(ref.ClientID, ClientResponse{
-					Term:      n.currentTerm,
-					Committed: true,
-					LeaderID:  n.id,
-					Index:     entry.Index,
-				})
-				delete(n.pendingClients, entry.Index)
+				if !n.cfg.SuppressClientResponses {
+					n.sendClientResponse(ref.ClientID, ClientResponse{
+						Term:      n.currentTerm,
+						Committed: true,
+						LeaderID:  n.id,
+						Index:     entry.Index,
+					})
+					delete(n.pendingClients, entry.Index)
+				}
 			}
 		}
 	}

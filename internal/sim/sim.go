@@ -67,6 +67,7 @@ type Env interface {
 	Append(tag uint64, name string, data []byte)
 	Replace(tag uint64, name string, data []byte)
 	Sync(tag uint64)
+	SyncFile(tag uint64, name string)
 	List(tag uint64)
 }
 

@@ -861,6 +861,111 @@ func TestDecodeClientResponseRejectsMalformed(t *testing.T) {
 	}
 }
 
+func bootSuppressedNode(t *testing.T, env *testEnv, id sim.NodeID, peers []sim.NodeID) *Node {
+	t.Helper()
+	factory := NewFactory(Config{ID: id, Peers: peers, SuppressClientResponses: true})
+	created := factory(env)
+	n, ok := created.(*Node)
+	if !ok {
+		t.Fatalf("factory returned %T, want *Node", created)
+	}
+	n.Start()
+	completeBoot(t, env, n)
+	return n
+}
+
+func TestRaftSuppressedClientSendsNoResponses(t *testing.T) {
+	env := newTestEnv(1)
+	n := bootSuppressedNode(t, env, 1, nil)
+	setLeaderState(t, n, 1, nil, 0, nil, nil, 0, 0)
+	env.clearTraffic()
+
+	req := ClientRequest{ClientID: 100, Seq: 1, Data: []byte("cmd")}
+	n.HandleMessage(sim.Message{
+		From: 100, Kind: KindClientRequest, Payload: EncodeClientRequest(req),
+	})
+	completeAllPersist(t, env, n)
+
+	if n.commitIndex != 1 || n.lastApplied != 1 {
+		t.Fatalf("client entry commit/applied = %d/%d, want 1/1", n.commitIndex, n.lastApplied)
+	}
+	if len(env.sent) != 0 {
+		t.Fatalf("suppressed node sent %d messages", len(env.sent))
+	}
+	clientID, seq, ok := n.PendingClient(1)
+	if !ok || clientID != 100 || seq != 1 {
+		t.Fatalf("pending client = %d/%d/%t, want 100/1/true", clientID, seq, ok)
+	}
+}
+
+func TestRaftPendingClientAndAck(t *testing.T) {
+	env := newTestEnv(1)
+	n := bootSuppressedNode(t, env, 1, nil)
+	setLeaderState(t, n, 1, nil, 0, nil, nil, 0, 0)
+	env.clearTraffic()
+
+	n.HandleMessage(sim.Message{
+		From: 100, Kind: KindClientRequest,
+		Payload: EncodeClientRequest(ClientRequest{ClientID: 100, Seq: 3, Data: []byte("x")}),
+	})
+	completeAllPersist(t, env, n)
+
+	if _, _, ok := n.PendingClient(1); !ok {
+		t.Fatal("pending client missing after apply")
+	}
+	n.AckClient(1)
+	if _, _, ok := n.PendingClient(1); ok {
+		t.Fatal("pending client survived ack")
+	}
+	n.AckClient(1)
+	if _, _, ok := n.PendingClient(1); ok {
+		t.Fatal("idempotent ack recreated pending state")
+	}
+}
+
+func TestRaftSuppressedFollowerSendsNoResponses(t *testing.T) {
+	env := newTestEnv(2)
+	n := bootSuppressedNode(t, env, 2, []sim.NodeID{1, 3})
+	n.leaderID = 1
+	env.clearTraffic()
+
+	n.HandleMessage(sim.Message{
+		From: 100, Kind: KindClientRequest,
+		Payload: EncodeClientRequest(ClientRequest{ClientID: 100, Seq: 1, Data: []byte("x")}),
+	})
+	if len(env.sent) != 0 {
+		t.Fatalf("suppressed follower sent %d messages", len(env.sent))
+	}
+}
+
+func TestRaftSuppressionStepDownClearsPending(t *testing.T) {
+	env := newTestEnv(1)
+	n := bootSuppressedNode(t, env, 1, []sim.NodeID{2, 3})
+	setLeaderState(t, n, 3, []Entry{
+		logEntry(1, 3, EntryCommand, "x"),
+	}, 1, []uint64{1, 1}, []uint64{2, 2}, 1, 1)
+	n.pendingClients[1] = clientRef{ClientID: 100, Seq: 4}
+	env.clearTraffic()
+
+	n.becomeFollower(4, 2)
+	if _, _, ok := n.PendingClient(1); ok {
+		t.Fatal("step-down kept a pending client reference")
+	}
+	if len(env.sent) != 0 {
+		t.Fatalf("step-down sent %d messages", len(env.sent))
+	}
+}
+
+func TestRaftClientBytesBoundary(t *testing.T) {
+	req := ClientRequest{ClientID: 1, Seq: 1, Data: make([]byte, 4080)}
+	if got := len(EncodeClientRequest(req)); got != 4096 {
+		t.Fatalf("encoded boundary request = %d bytes, want 4096", got)
+	}
+	mustPanic(t, "4081-byte client data", func() {
+		EncodeClientRequest(ClientRequest{ClientID: 1, Seq: 1, Data: make([]byte, 4081)})
+	})
+}
+
 func TestViewIncludesLogAndCommit(t *testing.T) {
 	env := newTestEnv(1)
 	n := bootTestNode(t, env, 1, []sim.NodeID{2, 3})

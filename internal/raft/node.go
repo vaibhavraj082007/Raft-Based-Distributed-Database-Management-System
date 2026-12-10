@@ -80,7 +80,14 @@ func (n *Node) HandleIO(ev sim.IOEvent) {
 			panic(fmt.Sprintf("raft: node %d invalid persist kind %d", n.id, p.kind))
 		}
 		p.phase = 2
-		n.env.Sync(p.tagSync)
+		switch p.kind {
+		case persistMeta:
+			n.env.SyncFile(p.tagSync, metaFile)
+		case persistLog:
+			n.env.SyncFile(p.tagSync, logFile)
+		default:
+			panic(fmt.Sprintf("raft: node %d invalid persist kind %d", n.id, p.kind))
+		}
 	case 2:
 		if ev.Tag != p.tagSync || ev.Op != sim.IOSync {
 			panic(fmt.Sprintf("raft: node %d expected sync tag=%d, got tag=%d op=%s",

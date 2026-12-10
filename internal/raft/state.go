@@ -75,6 +75,10 @@ type Config struct {
 	ElectionTimeoutMax sim.Tick
 	MaxAppendEntries   int
 	Apply              func(Entry)
+	// SuppressClientResponses disables all raft.client-resp sends. The embedder
+	// must inspect PendingClient at apply time and call AckClient after the
+	// durable response is sent. Default false preserves Stage 2 behavior.
+	SuppressClientResponses bool
 }
 
 func normalizeConfig(cfg Config) Config {

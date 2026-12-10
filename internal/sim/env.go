@@ -116,6 +116,14 @@ func (e *env) Sync(tag uint64) {
 	ns.disk.issue(e.epoch, diskOp{tag: tag, kind: IOSync})
 }
 
+func (e *env) SyncFile(tag uint64, name string) {
+	ns := e.live()
+	if err := validateFileName(name); err != nil {
+		panic(fmt.Sprintf("sim: node %d SyncFile: %v", e.id, err))
+	}
+	ns.disk.issue(e.epoch, diskOp{tag: tag, kind: IOSync, name: name})
+}
+
 func (e *env) List(tag uint64) {
 	ns := e.live()
 	ns.disk.issue(e.epoch, diskOp{tag: tag, kind: IOList})

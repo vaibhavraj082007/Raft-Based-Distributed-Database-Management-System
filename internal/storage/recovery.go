@@ -316,7 +316,7 @@ func (n *Node) handleRecoverRewrite(ev sim.IOEvent) {
 	switch ev.Op {
 	case sim.IOReplace:
 		tag := n.issue(PhaseRecoverRewrite, sim.IOSync)
-		n.env.Sync(tag)
+		n.env.SyncFile(tag, rec.truncate.name)
 	case sim.IOSync:
 		f := rec.truncate
 		seg := n.findWAL(f.id)
@@ -402,7 +402,7 @@ func (n *Node) handleRecoverInitialManifestWrite(sim.IOEvent) {
 		panic(fmt.Sprintf("storage: node %d initial manifest write without manifest state", n.id))
 	}
 	tag := n.issue(PhaseRecoverInitialManifestSync, sim.IOSync)
-	n.env.Sync(tag)
+	n.env.SyncFile(tag, manifestFile)
 }
 
 func (n *Node) handleRecoverInitialManifestSync(sim.IOEvent) {

@@ -29,7 +29,8 @@ type testReplace struct {
 }
 
 type testSync struct {
-	tag uint64
+	tag  uint64
+	name string
 }
 
 type testAppend struct {
@@ -145,9 +146,27 @@ func (e *testEnv) Sync(tag uint64) {
 	e.syncs = append(e.syncs, testSync{tag: tag})
 }
 
+func (e *testEnv) SyncFile(tag uint64, name string) {
+	if name == "" {
+		panic("testEnv: SyncFile requires a file name")
+	}
+	e.syncs = append(e.syncs, testSync{tag: tag, name: name})
+}
+
 func (e *testEnv) completeSync(tag uint64) {
-	e.durable[metaFile] = cloneTestBytes(e.visible[metaFile])
-	e.durable[logFile] = cloneTestBytes(e.visible[logFile])
+	var name string
+	for _, sync := range e.syncs {
+		if sync.tag == tag {
+			name = sync.name
+			break
+		}
+	}
+	if name == "" {
+		e.durable[metaFile] = cloneTestBytes(e.visible[metaFile])
+		e.durable[logFile] = cloneTestBytes(e.visible[logFile])
+		return
+	}
+	e.durable[name] = cloneTestBytes(e.visible[name])
 }
 
 func (e *testEnv) List(tag uint64) {}
