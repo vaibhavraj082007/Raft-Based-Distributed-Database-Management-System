@@ -14,7 +14,10 @@ import (
 	"raftkv/internal/sim"
 )
 
-var kvSeeds = flag.Int("kv-seeds", 50, "number of seeds for TestKVMultiSeed and TestKVChaosCoverage")
+var (
+	kvSeeds     = flag.Int("kv-seeds", 50, "number of seeds for TestKVMultiSeed and TestKVChaosCoverage")
+	kvSeedStart = flag.Int("kv-seed-start", 1, "first seed for TestKVMultiSeed and TestKVChaosCoverage")
+)
 
 func newKVWithTrace(t *testing.T, seed uint64, end sim.Tick) (*KVRun, *bytes.Buffer) {
 	t.Helper()
@@ -199,7 +202,10 @@ func TestKVMultiSeed(t *testing.T) {
 	if seeds < 1 {
 		t.Fatalf("kv-seeds = %d, must be >= 1", seeds)
 	}
-	for seed := 1; seed <= seeds; seed++ {
+	if *kvSeedStart < 1 {
+		t.Fatalf("kv-seed-start = %d, must be >= 1", *kvSeedStart)
+	}
+	for seed := *kvSeedStart; seed < *kvSeedStart+seeds; seed++ {
 		run, _ := newKVWithTrace(t, uint64(seed), DefaultKVEnd)
 		if err := run.Sim.RunUntil(DefaultKVEnd); err != nil {
 			t.Fatalf("seed %d: %v\nreplay: %s", seed, err, kvReplay(uint64(seed)))
@@ -210,13 +216,37 @@ func TestKVMultiSeed(t *testing.T) {
 	}
 }
 
+// TestKVSeed350FinalCheck and TestKVSeed920FinalCheck are the regressions for
+// S4-003: the tick-480 final check found a restarted replica's storage apply
+// backlog still draining because the tiny storage thresholds forced a flush or
+// compaction on almost every applied batch.
+func TestKVSeed350FinalCheck(t *testing.T) {
+	run, _ := newKVWithTrace(t, 350, DefaultKVEnd)
+	if err := run.Sim.RunUntil(DefaultKVEnd); err != nil {
+		t.Fatalf("seed 350: %v\nreplay: %s", err, kvReplay(350))
+	}
+}
+
+func TestKVSeed920FinalCheck(t *testing.T) {
+	run, _ := newKVWithTrace(t, 920, DefaultKVEnd)
+	if err := run.Sim.RunUntil(DefaultKVEnd); err != nil {
+		t.Fatalf("seed 920: %v\nreplay: %s", err, kvReplay(920))
+	}
+}
+
 func TestKVChaosCoverage(t *testing.T) {
+	if raceDetector {
+		t.Skip("coverage needs the full seed sweep; normal builds cover it")
+	}
 	seeds := *kvSeeds
 	if seeds < 1 {
 		t.Fatalf("kv-seeds = %d, must be >= 1", seeds)
 	}
+	if *kvSeedStart < 1 {
+		t.Fatalf("kv-seed-start = %d, must be >= 1", *kvSeedStart)
+	}
 	total := make(map[string]int)
-	for seed := 1; seed <= seeds; seed++ {
+	for seed := *kvSeedStart; seed < *kvSeedStart+seeds; seed++ {
 		run, _ := newKVWithTrace(t, uint64(seed), DefaultKVEnd)
 		if err := run.Sim.RunUntil(DefaultKVEnd); err != nil {
 			t.Fatalf("seed %d: %v\nreplay: %s", seed, err, kvReplay(uint64(seed)))

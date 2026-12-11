@@ -313,7 +313,7 @@ func TestKVDedupFirstAndDuplicate(t *testing.T) {
 	}
 }
 
-func TestKVDedupFingerprintConflict(t *testing.T) {
+func TestKVDedupConflictingFingerprint(t *testing.T) {
 	cfg := singleKVConfig()
 	requests := []Request{
 		{Kind: RequestBatch, ClientID: 2, Seq: 7, Ops: []Op{{Kind: OpPut, Key: []byte("a"), Value: []byte("x")}}},

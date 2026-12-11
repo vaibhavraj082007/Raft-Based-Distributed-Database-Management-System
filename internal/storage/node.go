@@ -449,6 +449,31 @@ func (n *Node) Summary() View {
 	return n.view(false)
 }
 
+// MetadataView returns the metadata fields plus the table and WAL lists without
+// copying the logical KV map. Storage metadata and checksum invariants use it
+// on every simulator step, so avoiding the KV deep copy keeps large histories
+// tractable.
+func (n *Node) MetadataView() View {
+	v := n.view(false)
+	v.Tables = make([]TableInfo, len(n.tables))
+	for i, t := range n.tables {
+		v.Tables[i] = cloneTableInfo(t.info)
+		v.TombstoneCount += int(t.info.TombstoneCount)
+	}
+	v.WAL = make([]WALInfo, len(n.wals))
+	for i, w := range n.wals {
+		v.WAL[i] = WALInfo{
+			ID:          w.id,
+			Size:        uint64(w.size),
+			MaxBatchSeq: w.maxSeq,
+			ValidEnd:    uint64(w.validEnd),
+			Truncated:   w.truncated,
+			Reason:      w.reason,
+		}
+	}
+	return v
+}
+
 func (n *Node) view(full bool) View {
 	tombstones := n.state.tombstoneCount()
 	immEntries, immBytes := 0, 0

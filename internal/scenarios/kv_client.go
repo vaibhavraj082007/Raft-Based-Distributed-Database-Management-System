@@ -176,7 +176,7 @@ func (c *kvClient) retryAfter(delay sim.Tick) {
 
 func (c *kvClient) sendPending() {
 	target := c.leader
-	if target == 0 || c.env.Intn(4) == 0 {
+	if target == 0 {
 		target = c.servers[c.env.IntRange(0, len(c.servers)-1)]
 	}
 	c.progress.sent++

@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"io/fs"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -126,5 +127,115 @@ func TestNoForbiddenAPIs(t *testing.T) {
 	}
 	if problems > 0 {
 		t.Fatalf("%d forbidden API violation(s)", problems)
+	}
+}
+
+// TestImportLayering enforces the Stage 4 dependency direction. Test files are
+// included: a test that reaches upward would hide a production dependency.
+func TestImportLayering(t *testing.T) {
+	root := filepath.Join("..", "..")
+	allowed := map[string]map[string]bool{
+		"internal/sim": {},
+		"internal/raft": {
+			"raftkv/internal/sim": true,
+		},
+		"internal/storage": {
+			"raftkv/internal/sim": true,
+		},
+		"internal/kv": {
+			"raftkv/internal/sim":     true,
+			"raftkv/internal/raft":    true,
+			"raftkv/internal/storage": true,
+		},
+		"internal/scenarios": {
+			"raftkv/internal/sim":     true,
+			"raftkv/internal/raft":    true,
+			"raftkv/internal/storage": true,
+			"raftkv/internal/kv":      true,
+		},
+		"cmd/simctl": {
+			"raftkv/internal/sim":       true,
+			"raftkv/internal/scenarios": true,
+		},
+	}
+	for dir, allowedImports := range allowed {
+		dir := dir
+		err := filepath.WalkDir(filepath.Join(root, dir), func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() || !strings.HasSuffix(path, ".go") {
+				return nil
+			}
+			file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+			if err != nil {
+				t.Fatalf("%s: parse: %v", path, err)
+			}
+			for _, imp := range file.Imports {
+				p, err := strconv.Unquote(imp.Path.Value)
+				if err != nil {
+					t.Fatalf("%s: bad import %q", path, imp.Path.Value)
+				}
+				if !strings.HasPrefix(p, "raftkv/") {
+					continue
+				}
+				if allowedImports[p] || p == "raftkv/"+dir {
+					continue
+				}
+				t.Errorf("%s imports %q; %s may only import %v", path, p, dir, sortedImportKeys(allowedImports))
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatalf("walk %s: %v", dir, err)
+		}
+	}
+}
+
+func sortedImportKeys(m map[string]bool) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// TestPorcupineTestOnly keeps the heavyweight linearizability checker out of
+// production packages.
+func TestPorcupineTestOnly(t *testing.T) {
+	root := filepath.Join("..", "..")
+	found := 0
+	err := filepath.WalkDir(filepath.Join(root, "internal"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return nil
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			t.Fatalf("%s: parse: %v", path, err)
+		}
+		for _, imp := range file.Imports {
+			p, err := strconv.Unquote(imp.Path.Value)
+			if err != nil {
+				t.Fatalf("%s: bad import %q", path, imp.Path.Value)
+			}
+			if p != "github.com/anishathalye/porcupine" {
+				continue
+			}
+			found++
+			if !strings.HasSuffix(path, "_test.go") {
+				t.Errorf("%s imports Porcupine; it is test-only", path)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk internal: %v", err)
+	}
+	if found == 0 {
+		t.Fatalf("no test imports Porcupine; the test-only check is vacuous")
 	}
 }

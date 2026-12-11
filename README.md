@@ -17,7 +17,7 @@ failure.
 
 **Stage 3 — storage engine — Complete (approved 2026-12-08).**
 
-**Stage 4 — linearizable replicated KV — Planned, awaiting approval.**
+**Stage 4 — linearizable replicated KV — Complete (approved 2026-12-11).**
 
 The Stage 1 simulator, chaos scenario, CLI, golden trace, and full test suite are
 approved and pushed. Stage 2's 5-node Raft implementation, Troublemaker scenario,
@@ -25,8 +25,8 @@ invariants, golden trace, and 10,000-seed stress run are approved and pushed.
 Stage 1 is specified in [PLAN.md](PLAN.md); Stage 2 is specified in
 [PLAN_STAGE2.md](PLAN_STAGE2.md); Stage 3 is specified in
 [PLAN_STAGE3.md](PLAN_STAGE3.md); Stage 4 is specified in
-[PLAN_STAGE4.md](PLAN_STAGE4.md). No Stage 4 implementation code has been
-written; the plan is awaiting approval.
+[PLAN_STAGE4.md](PLAN_STAGE4.md). Sub-phases 4A, 4B, and 4C are complete and
+approved.
 
 Sub-phase 2A implements actor-based leader election, empty `AppendEntries`
 heartbeats, crash-safe `currentTerm`/`votedFor` persistence, and the per-step
@@ -136,7 +136,7 @@ The Stage 2 verification matrix and gate commands are in
 | 1 | Deterministic simulator (clock, network, disk, RNG, trace, invariants) | `internal/sim` | Complete (approved) |
 | 2 | Raft (election and replication, Raft paper Figure 2) | `internal/raft` | Complete (approved 2026-11-28) |
 | 3 | Storage engine (WAL, then LSM-tree) | `internal/storage` | Complete (approved 2026-12-08) |
-| 4 | Linearizable KV API with client request ID deduplication | `internal/kv` | Planned (awaiting approval) |
+| 4 | Linearizable KV API with client request ID deduplication | `internal/kv` | Complete (approved 2026-12-11) |
 | 5 | Sharding, multi-shard transactions | TBD | Not started |
 | 6 | Tiny SQL layer, React + WebSocket dashboard | TBD | Not started |
 
@@ -150,7 +150,7 @@ Simulation code is single-threaded and event-driven.
 ├── PLAN.md                 # Stage 1 specification
 ├── PLAN_STAGE2.md          # Stage 2 Raft specification
 ├── PLAN_STAGE3.md          # Stage 3 storage specification (complete)
-├── PLAN_STAGE4.md          # Stage 4 replicated KV specification (awaiting approval)
+├── PLAN_STAGE4.md          # Stage 4 replicated KV specification (complete)
 ├── README.md
 ├── Makefile
 ├── go.mod
@@ -160,7 +160,7 @@ Simulation code is single-threaded and event-driven.
 │   ├── sim/                # event queue, RNG, network, disk, trace, invariants
 │   ├── raft/               # Stage 2 Raft (2A election, 2B replication, 2C invariants)
 │   ├── storage/            # Stage 3 WAL + LSM engine, oracle, and invariants
-│   ├── kv/                 # Stage 4 replicated KV (planned)
+│   ├── kv/                 # Stage 4 replicated KV, dedup, and invariants
 │   └── scenarios/          # ping + raft + storage + kv/bank scenarios
 ├── testdata/
 │   ├── stage1/
@@ -169,7 +169,7 @@ Simulation code is single-threaded and event-driven.
 │   │   └── raft-seed-42.trace
 │   ├── stage3/
 │   │   └── storage-seed-42.trace
-│   └── stage4/             # generated in Stage 4C
+│   └── stage4/
 │       ├── kv-seed-42.trace
 │       └── bank-seed-42.trace
 ```
@@ -277,7 +277,7 @@ Stage 3 is split into three independently testable gates, specified in
 
 3A, 3B, and 3C are complete and approved. Stage 3 is complete.
 
-## Stage 4 plan (awaiting approval)
+## Stage 4 implementation
 
 Stage 4 wires the approved Raft and storage actors into one linearizable
 replicated KV store, specified in [PLAN_STAGE4.md](PLAN_STAGE4.md). It is split
@@ -295,14 +295,50 @@ into three independently testable gates:
   conservation, ledger replay, five-replica convergence, golden traces,
   negative invariant tests, and 10,000-seed stress targets for both scenarios.
 
-The plan is awaiting approval; no Stage 4 implementation code has been written.
+The `kv` scenario runs five replicas with three clients and a 16-key workload;
+the `bank` scenario runs five replicas with four clients transferring among 100
+accounts holding exactly 100,000 units. Both use crashes, restarts,
+partitions, drops, and latency changes, and require all replicas to converge on
+the canonical logical and durable user-state hashes before the final check.
+
+4A, 4B, and 4C are complete and approved (2026-12-11); Stage 4 is
+complete. The generated traces are
+`testdata/stage4/kv-seed-42.trace` and `testdata/stage4/bank-seed-42.trace`.
+Use `make sim-kv`, `make sim-bank`, `make stress-kv SEEDS=10000`, and
+`make stress-bank SEEDS=10000` to reproduce the runs. The stress targets split
+the seed range across `SHARDS` test processes (default 8); set `SHARDS=1` for a
+single sequential run.
+
+The 4A/4B/4C gate passes:
+
+```sh
+gofmt -l internal/sim internal/raft internal/storage internal/kv internal/scenarios cmd/simctl
+go test ./internal/sim ./internal/raft ./internal/storage ./internal/kv -count=5
+go test ./internal/scenarios -run TestKV -count=5
+go test ./internal/scenarios -run 'TestKVLinearizable|TestPorcupine' -count=5
+go test ./internal/scenarios -run 'TestKV(SameSeed|DifferentSeeds|Interleaved|ReplayPrefix)' -count=5
+go test ./... -count=1
+go test -race ./... -count=1
+go vet ./...
+go test ./internal/scenarios -run TestKVGoldenTraceSeed42
+go test ./internal/scenarios -run TestBankGoldenTraceSeed42
+go test ./internal/scenarios -run TestKVSameSeedAcrossProcesses
+go test ./internal/scenarios -run TestBankSameSeedAcrossProcesses
+go test ./internal/scenarios -run 'TestBankLinearizableShort|TestPorcupine' -count=5
+go test ./internal/scenarios -run TestKVMultiSeed -count=1
+go test ./internal/scenarios -run TestBankMultiSeed -count=1
+make stress-kv SEEDS=10000
+make stress-bank SEEDS=10000
+go run ./cmd/simctl -seed 42 -scenario kv -ticks 500 -trace
+go run ./cmd/simctl -seed 42 -scenario bank -ticks 650 -trace
+```
 
 ## Bug log
 
 Every bug found by the simulator must be recorded here before its fix is
 accepted. The seed, scenario, and regression test are mandatory. Stage 2 bugs
 are appended as `S2-00N`; Stage 3 bugs are appended as `S3-00N`; Stage 4 bugs
-will be appended as `S4-00N` with the same fields. The Stage 1 entry below
+are appended as `S4-00N` with the same fields. The Stage 1 entry below
 remains as the first record.
 
 | ID | Stage | Scenario | Seed | Symptom | Root cause | Fix | Regression test |
@@ -311,6 +347,11 @@ remains as the first record.
 | S2-001 | 2 | raft | 42 | Commit Durability falsely rejected a stale term-1 leader that was partitioned from the term-2 majority (`leader node 1 ... has last log index 1 below committed index 2`, observed at tick 147 during 2C development) | The invariant required every current leader to contain every observed committed entry, but Leader Completeness only requires entries committed at or before the leader's own term; an old leader may legally be unaware of a newer majority's commits | Record the first observed commit term for each index and qualify the leader check to entries committed at or before the leader's term; keep the unqualified committed-loss check on restart | `TestRaftCommitDurabilityAllowsStaleLeader` |
 | S3-001 | 3 | storage unit | 1 | A full compaction whose merged result was empty (every key tombstoned) installed an empty in-memory table set but wrote the previous live-table list into the new manifest; a restart reloaded the old tables and reported a nonzero tombstone count, diverging from the pre-crash view | `startCompaction` copied the committed manifest and replaced `Tables` only when the merged result was non-empty, so the empty-result path persisted the previous list | Clear `m.Tables` before conditionally installing the single merged table; an empty merge now persists an empty table list | `TestCompactionOfOnlyTombstonesLeavesNoTables` |
 | S3-002 | 3 | storage | 1005 (10,000-seed stress) | At tick 390 the final check failed with `no compaction occurred (flushes=1 tables=2 seq=7/10)`; the final recovery loaded two tables, but the clean window produced too few new memtable entries to trigger a flush, so no compaction ever committed in that incarnation | The 3C workload chose write keys uniformly at random with `FlushEntries=3`; repeated overwrites did not grow the memtable past the flush threshold after the final restart, so the compaction pipeline was never entered | Rotate write keys and use a fresh-key 3-op batch after chaos ends, and set `FlushEntries=2`; this guarantees a final flush and compaction without changing engine semantics. Regenerated the Stage 3 golden trace | `TestStorageSeed1005FinalCompaction`, `TestStorageFinalState`, `TestStorageMultiSeed` |
+| S4-001 | 4 | bank | 42 | `bank.ledger` failed during 4C development with `node 3 applied log gap: last 0, next 2` | The apply-order model required contiguous indices in `appliedLog`, but Raft no-op entries consume indices without producing a KV application record | Skip command-index gaps in the running model; no-op entries mutate no user state, and the persisted applied watermark still advances contiguously | `TestBankMultiSeed`, `TestBankGoldenTraceSeed42` |
+| S4-002 | 4 | bank | 3, 4, 5, 8, 9, 11, 15, 17, 22, 29, 39, 40 (initial 200-seed sweep) | The tick-550 final check failed with `bank convergence: node N has queued work ... idle=false busy=true phase=wal-sync/compact-*` on one replica | Chaos could isolate or crash a replica late, and clients kept issuing new transfers until tick 450, so a follower was still replaying/compacting its durable backlog when convergence ran | Force one early crash with an automatic restart, bound partitions/isolation to 60 ticks, stop new faults 50 ticks before chaos end, finish in-flight transfers when clients reach their stop tick, restart every replica at tick 500, and use larger storage flush/WAL thresholds so the final backlog drains | `TestBankFinalState`, `TestBankMultiSeed`, `TestBankChaosCoverage` |
+| S4-003 | 4 | kv | 350, 920 (10,000-seed stress) | At tick 480 the final check failed with `kv final check: node N storage is not idle (recovering=false busy=true phase=wal-append inflight=true queued=1)`; a replica restarted during chaos had storage applied 30 while Raft had applied 33 | The KV storage config (`FlushEntries=4`, `FlushBytes=512`, `WALSegmentBytes=512`, `CompactionThreshold=2`) forced a flush or compaction around almost every applied batch; a replica that restarted mid-run could not drain its apply backlog within the final window | Raise the KV storage thresholds to `FlushEntries=8`, `FlushBytes=1024`, `WALSegmentBytes=2048`, `CompactionThreshold=3` so a restarted replica catches up before the tick-480 check while still exercising flushes, compactions, and storage-phase crashes. Regenerated the KV golden trace | `TestKVSeed350FinalCheck`, `TestKVSeed920FinalCheck`, `TestKVMultiSeed` |
+| S4-004 | 4 | bank | 20 (50-seed coverage run) | At tick 550 the convergence check failed with `bank convergence: node 2 has queued work ... phase=wal-append queue=3`; node 2's storage applied index was 61 while Raft had applied 66 | A replica restarted by the forced-crash window was still draining its storage apply backlog; with 8-entry flushes and a 3-table compaction threshold, catch-up alternated flush/compaction and WAL appends long enough to miss the 50-tick final window | Raise the bank storage thresholds to `FlushEntries=16`, `FlushBytes=2048`, `WALSegmentBytes=4096`, `CompactionThreshold=4` so the same backlog drains before the convergence check without disabling storage phases. Regenerated the bank golden trace | `TestBankSeed20FinalCheck`, `TestBankFinalState`, `TestBankChaosCoverage` |
+| S4-005 | 4 | bank | 5704 (10,000-seed stress) | At tick 550 the convergence check failed with `bank convergence: node 1 has queued work applies=0 pending=0 idle=false busy=true phase=wal-append inflight=true queue=0`; node 1 had Raft applied 74 but storage applied 41 at tick 450 after its forced crash at tick 120 | The finalizer's 50-tick quiet window was too short: node 1 restarted at tick 187 with durable index 17 and legitimately replayed a 57-entry Raft backlog through the one-batch-per-entry storage pipeline; it reached storage applied 77 of 78 at tick 549 and needed a few more ticks to sync the final batch and finish a flush/compaction | Extend the bank final window: `BankFinalCheck` 550→600 and `DefaultBankEnd` 600→650, keeping clients stopped at 450. This gives a 100-tick drain window without changing storage behavior or weakening the convergence assertions. Regenerated the bank golden trace | `TestBankSeed5704FinalCheck`, `TestBankMultiSeed`, `TestBankChaosCoverage` |
 
 ## Stage gates
 
@@ -327,6 +368,7 @@ before Stage 2 was approved. Stage 3 follows the same rule: 3A, 3B, and 3C each
 have a gate in [PLAN_STAGE3.md](PLAN_STAGE3.md). The 3C gate and 10,000-seed
 storage stress run passed; Stage 3 is complete and approved. Stage 4 follows the
 same pattern with 4A, 4B, and 4C gates in
-[PLAN_STAGE4.md](PLAN_STAGE4.md); the plan is awaiting approval.
+[PLAN_STAGE4.md](PLAN_STAGE4.md); 4A, 4B, and 4C are complete, and Stage 4 is
+complete and approved (2026-12-11).
 
 No code for a later stage is written early.

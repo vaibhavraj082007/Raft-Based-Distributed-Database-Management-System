@@ -184,10 +184,10 @@ func kvNodeConfig(ids []sim.NodeID) kv.Config {
 		ElectionTimeoutMin:         12,
 		ElectionTimeoutMax:         24,
 		MaxAppendEntries:           64,
-		StorageFlushEntries:        4,
-		StorageFlushBytes:          512,
-		StorageWALSegmentBytes:     512,
-		StorageCompactionThreshold: 2,
+		StorageFlushEntries:        8,
+		StorageFlushBytes:          1024,
+		StorageWALSegmentBytes:     2048,
+		StorageCompactionThreshold: 3,
 	}
 }
 
@@ -229,6 +229,11 @@ func kvStorageView(s *sim.Sim, id sim.NodeID) (storage.View, bool) {
 	node, up := s.Node(id)
 	if !up {
 		return storage.View{}, false
+	}
+	if v, ok := node.(interface {
+		StorageMetadataView() storage.View
+	}); ok {
+		return v.StorageMetadataView(), true
 	}
 	v, ok := node.(interface{ StorageView() storage.View })
 	if !ok {

@@ -1,6 +1,6 @@
 # Stage 4 — Linearizable 5-Node Replicated KV Store
 
-**Status:** Planned, awaiting approval.
+**Status:** Complete (approved 2026-12-11). 4A, 4B, and 4C complete and approved.
 **Date:** 2026-12-09.
 **Scope:** Wire the approved Raft and storage actors into one replicated KV
 replica, add durable exactly-once client sessions, serialize linearizable reads
@@ -9,10 +9,9 @@ through the Raft log, add a Porcupine history adapter, and build the `kv` and
 traces, and a 10,000-seed stress target.
 **Depends on:** Stage 3 complete and approved (commit `20bb54f`), Stage 2
 complete and approved (commit `c8bac13`).
-**Approval gate:** The plan must be reviewed and approved before any Stage 4
-implementation code is written. Once approved, implementation proceeds one
-sub-phase at a time: 4A, gate; 4B, gate; 4C, gate. This document is the only
-Stage 4 file created before approval.
+**Approval gate:** The plan was approved and implementation proceeded one
+sub-phase at a time: 4A, gate; 4B, gate; 4C, gate. All three sub-phases are
+complete and approved; Stage 4 (`internal/kv`) is complete.
 
 ---
 
@@ -1319,8 +1318,10 @@ Topology:
 - Client IDs `6..8`.
 - Keys `k00`..`k15`.
 - Initial state empty.
-- Storage config: `FlushEntries=4`, `FlushBytes=512`, `WALSegmentBytes=512`,
-  `CompactionThreshold=2`.
+- Storage config: `FlushEntries=8`, `FlushBytes=1024`, `WALSegmentBytes=2048`,
+  `CompactionThreshold=3`. The thresholds are large enough for a replica that
+  restarted during chaos to drain its apply backlog before the tick-480 check,
+  while still exercising flush, compaction, and Rule #7 crash windows.
 - Network defaults: latency 1–4, no drops until chaos.
 - Disk latency 1.
 
@@ -1377,8 +1378,8 @@ const (
     BankChaosEnd       = sim.Tick(350)
     BankClientStop     = sim.Tick(450)
     BankFinalize       = sim.Tick(500)
-    BankFinalCheck     = sim.Tick(550)
-    DefaultBankEnd     = sim.Tick(600)
+    BankFinalCheck     = sim.Tick(600)
+    DefaultBankEnd     = sim.Tick(650)
 )
 ```
 
@@ -1398,7 +1399,11 @@ Topology:
 - Ledger values are 23 bytes: version `u8`, from `u16`, to `u16`, amount `u64`,
   client `u16`, seq `u64`, all big-endian. The storage WAL CRC protects the
   bytes.
-- Storage config and network defaults match the KV scenario.
+- Network defaults match the KV scenario. Storage config is
+  `FlushEntries=16`, `FlushBytes=2048`, `WALSegmentBytes=4096`,
+  `CompactionThreshold=4`; the higher thresholds keep a forced-crash replica
+  catching up inside the 100-tick final window even with three-key transfer
+  batches.
 
 Transfer algorithm for one logical transfer attempt:
 
@@ -1443,7 +1448,7 @@ Chaos from 120 to 350:
 Finalization:
 
 - Tick 500: heal all, drop 0, latency 1–3, restart every down KV node.
-- Tick 550: require all five up, one leader, all nodes caught up, all storage
+- Tick 600: require all five up, one leader, all nodes caught up, all storage
   pipelines idle, no pending client operations, exact conservation, no
   underflowed or out-of-range balances, ledger replay matching every node, and
   equal logical hashes.
@@ -1451,7 +1456,7 @@ Finalization:
   that, the node is not client-visible and the invariant skips it.
 - Clients stop issuing new transfers at 450; any outstanding Get, Batch, or
   retry keeps running until it gets a definitive response. Every client must be
-  idle by 550.
+  idle by 600.
 
 ### 10.3 Coverage assertions
 
@@ -1913,7 +1918,7 @@ go test ./internal/scenarios -run TestBankMultiSeed -count=1
 make stress-kv SEEDS=10000
 make stress-bank SEEDS=10000
 go run ./cmd/simctl -seed 42 -scenario kv -ticks 500 -trace
-go run ./cmd/simctl -seed 42 -scenario bank -ticks 600 -trace
+go run ./cmd/simctl -seed 42 -scenario bank -ticks 650 -trace
 ```
 
 Every command must pass before Stage 4 is presented for approval.
@@ -2003,7 +2008,7 @@ sim-kv:
 	$(GO) run ./cmd/simctl -seed 1 -scenario kv -ticks 500 -trace
 
 sim-bank:
-	$(GO) run ./cmd/simctl -seed 1 -scenario bank -ticks 600 -trace
+	$(GO) run ./cmd/simctl -seed 1 -scenario bank -ticks 650 -trace
 
 stress-kv:
 	$(GO) test ./internal/scenarios -run TestKVMultiSeed -count=1 \
@@ -2053,7 +2058,7 @@ Replay examples:
 
 ```sh
 go run ./cmd/simctl -seed <N> -scenario kv -ticks 500 -trace
-go run ./cmd/simctl -seed <N> -scenario bank -ticks 600 -trace
+go run ./cmd/simctl -seed <N> -scenario bank -ticks 650 -trace
 ```
 
 ---
@@ -2115,7 +2120,7 @@ Before implementation begins, please confirm or change:
 11. Logical state hash convergence instead of full storage snapshot equality.
 12. The 4A/4B/4C split and the gate commands above.
 
-No Stage 4 implementation code will be written until this plan is approved.
+4A, 4B, and 4C are complete and approved (2026-12-11); Stage 4 is complete.
 
 ---
 
@@ -2168,8 +2173,8 @@ const (
     BankChaosEnd       = sim.Tick(350)
     BankClientStop     = sim.Tick(450)
     BankFinalize       = sim.Tick(500)
-    BankFinalCheck     = sim.Tick(550)
-    DefaultBankEnd     = sim.Tick(600)
+    BankFinalCheck     = sim.Tick(600)
+    DefaultBankEnd     = sim.Tick(650)
 )
 ```
 

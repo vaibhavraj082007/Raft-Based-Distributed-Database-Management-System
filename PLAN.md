@@ -10,6 +10,9 @@ sharding, SQL, or dashboard code in this stage.
 > Stage 3 (storage) is specified in [PLAN_STAGE3.md](PLAN_STAGE3.md). The plan
 > was approved 2026-12-01; 3A, 3B, and 3C are complete, and Stage 3 is complete
 > and approved (2026-12-08).
+> Stage 4 (linearizable replicated KV, `internal/kv`) is specified in
+> [PLAN_STAGE4.md](PLAN_STAGE4.md); 4A, 4B, and 4C are complete, and Stage 4 is
+> complete and approved (2026-12-11).
 
 ## 1. Goal
 

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -202,6 +203,28 @@ func TestSimNoAckBeforeSync(t *testing.T) {
 	v, _ := storageView(t, s)
 	if string(v.KV["a"].Value) != "1" {
 		t.Fatalf("KV = %v, want a=1", v.KV)
+	}
+}
+
+func TestMetadataViewMatchesViewMetadata(t *testing.T) {
+	s, _ := newStorageSim(t, Config{}, []Request{writeReq(1, 0, putOp("a", "1"))})
+	if err := s.RunUntilIdle(); err != nil {
+		t.Fatalf("RunUntilIdle: %v", err)
+	}
+	full, up := storageView(t, s)
+	if !up {
+		t.Fatal("storage node is down")
+	}
+	node, _ := s.Node(1)
+	meta := node.(*Node).MetadataView()
+	if meta.KV != nil {
+		t.Fatalf("MetadataView copied %d KV entries", len(meta.KV))
+	}
+	full.KV = nil
+	full.PhaseCounts = nil
+	full.UnknownFiles = nil
+	if !reflect.DeepEqual(meta, full) {
+		t.Fatalf("MetadataView differs from View metadata\nmeta=%+v\nfull=%+v", meta, full)
 	}
 }
 

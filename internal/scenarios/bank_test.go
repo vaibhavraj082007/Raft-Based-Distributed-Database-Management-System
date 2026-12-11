@@ -14,7 +14,10 @@ import (
 	"raftkv/internal/sim"
 )
 
-var bankSeeds = flag.Int("bank-seeds", 50, "number of seeds for TestBankMultiSeed and TestBankChaosCoverage")
+var (
+	bankSeeds     = flag.Int("bank-seeds", 50, "number of seeds for TestBankMultiSeed and TestBankChaosCoverage")
+	bankSeedStart = flag.Int("bank-seed-start", 1, "first seed for TestBankMultiSeed and TestBankChaosCoverage")
+)
 
 func newBankWithTrace(t *testing.T, seed uint64, end sim.Tick) (*BankRun, *bytes.Buffer) {
 	t.Helper()
@@ -67,7 +70,10 @@ func TestBankInterleaved(t *testing.T) {
 	}
 	a, aBuf := newBankWithTrace(t, 42, DefaultBankEnd)
 	b, bBuf := newBankWithTrace(t, 42, DefaultBankEnd)
-	for tick := sim.Tick(60); tick <= DefaultBankEnd; tick += 60 {
+	for tick := sim.Tick(60); ; tick += 60 {
+		if tick > DefaultBankEnd {
+			tick = DefaultBankEnd
+		}
 		if err := a.Sim.RunUntil(tick); err != nil {
 			t.Fatalf("a RunUntil(%d): %v", tick, err)
 		}
@@ -77,6 +83,9 @@ func TestBankInterleaved(t *testing.T) {
 		if a.Sim.StateHash() != b.Sim.StateHash() {
 			t.Fatalf("interleaved state hashes differ at t=%d: %016x vs %016x",
 				tick, a.Sim.StateHash(), b.Sim.StateHash())
+		}
+		if tick == DefaultBankEnd {
+			break
 		}
 	}
 	if aBuf.String() != soloBuf.String() {
@@ -140,7 +149,7 @@ func TestBankSameSeedAcrossProcesses(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build simctl: %v\n%s", err, out)
 	}
-	args := []string{"-seed", "42", "-scenario", "bank", "-ticks", "600", "-trace"}
+	args := []string{"-seed", "42", "-scenario", "bank", "-ticks", fmt.Sprintf("%d", DefaultBankEnd), "-trace"}
 	first, err := runSimctl(bin, args...)
 	if err != nil {
 		t.Fatalf("first run: %v", err)
@@ -207,7 +216,10 @@ func TestBankMultiSeed(t *testing.T) {
 	if seeds < 1 {
 		t.Fatalf("bank-seeds = %d, must be >= 1", seeds)
 	}
-	for seed := 1; seed <= seeds; seed++ {
+	if *bankSeedStart < 1 {
+		t.Fatalf("bank-seed-start = %d, must be >= 1", *bankSeedStart)
+	}
+	for seed := *bankSeedStart; seed < *bankSeedStart+seeds; seed++ {
 		run, _ := newBankWithTrace(t, uint64(seed), DefaultBankEnd)
 		if err := run.Sim.RunUntil(DefaultBankEnd); err != nil {
 			t.Fatalf("seed %d: %v\nreplay: %s", seed, err, bankReplay(uint64(seed)))
@@ -218,13 +230,39 @@ func TestBankMultiSeed(t *testing.T) {
 	}
 }
 
+// TestBankSeed20FinalCheck is the regression for S4-004: a follower that
+// restarted in the forced-crash window was still draining its storage apply
+// backlog at the tick-550 convergence check.
+func TestBankSeed20FinalCheck(t *testing.T) {
+	run, _ := newBankWithTrace(t, 20, DefaultBankEnd)
+	if err := run.Sim.RunUntil(DefaultBankEnd); err != nil {
+		t.Fatalf("seed 20: %v\nreplay: %s", err, bankReplay(20))
+	}
+}
+
+// TestBankSeed5704FinalCheck is the regression for S4-005: the replica crashed
+// at tick 120 replayed a 57-entry backlog and completed its final durable batch
+// just after the old tick-550 convergence check.
+func TestBankSeed5704FinalCheck(t *testing.T) {
+	run, _ := newBankWithTrace(t, 5704, DefaultBankEnd)
+	if err := run.Sim.RunUntil(DefaultBankEnd); err != nil {
+		t.Fatalf("seed 5704: %v\nreplay: %s", err, bankReplay(5704))
+	}
+}
+
 func TestBankChaosCoverage(t *testing.T) {
+	if raceDetector {
+		t.Skip("coverage needs the full seed sweep; normal builds cover it")
+	}
 	seeds := *bankSeeds
 	if seeds < 1 {
 		t.Fatalf("bank-seeds = %d, must be >= 1", seeds)
 	}
+	if *bankSeedStart < 1 {
+		t.Fatalf("bank-seed-start = %d, must be >= 1", *bankSeedStart)
+	}
 	total := make(map[string]int)
-	for seed := 1; seed <= seeds; seed++ {
+	for seed := *bankSeedStart; seed < *bankSeedStart+seeds; seed++ {
 		run, _ := newBankWithTrace(t, uint64(seed), DefaultBankEnd)
 		if err := run.Sim.RunUntil(DefaultBankEnd); err != nil {
 			t.Fatalf("seed %d: %v\nreplay: %s", seed, err, bankReplay(uint64(seed)))

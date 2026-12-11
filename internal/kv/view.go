@@ -60,6 +60,12 @@ func (n *Node) StorageView() storage.View {
 	return n.storageNode.View()
 }
 
+// StorageMetadataView returns the storage metadata view without copying the
+// logical KV map. Scenario metadata invariants use it on every step.
+func (n *Node) StorageMetadataView() storage.View {
+	return n.storageNode.MetadataView()
+}
+
 // View returns a read-only copy of the node's observable state.
 func (n *Node) View() View {
 	sv := n.storageNode.Summary()

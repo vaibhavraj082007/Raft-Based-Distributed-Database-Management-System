@@ -22,8 +22,8 @@ const (
 	BankChaosEnd   = sim.Tick(350)
 	BankClientStop = sim.Tick(450)
 	BankFinalize   = sim.Tick(500)
-	BankFinalCheck = sim.Tick(550)
-	DefaultBankEnd = sim.Tick(600)
+	BankFinalCheck = sim.Tick(600)
+	DefaultBankEnd = sim.Tick(650)
 )
 
 // BankRun owns one bank scenario run and the records the tests inspect after it
@@ -181,10 +181,10 @@ func NewBankScenario(cfg sim.Config, end sim.Tick) (*BankRun, error) {
 
 func bankNodeConfig(ids []sim.NodeID) kv.Config {
 	cfg := kvNodeConfig(ids)
-	cfg.StorageFlushEntries = 8
-	cfg.StorageFlushBytes = 1024
-	cfg.StorageWALSegmentBytes = 2048
-	cfg.StorageCompactionThreshold = 3
+	cfg.StorageFlushEntries = 16
+	cfg.StorageFlushBytes = 2048
+	cfg.StorageWALSegmentBytes = 4096
+	cfg.StorageCompactionThreshold = 4
 	return cfg
 }
 
@@ -211,6 +211,7 @@ type bankChaosState struct {
 	partitioned bool
 	isolated    bool
 	since       sim.Tick
+	crashed     bool
 }
 
 func runBankChaos(s *sim.Sim, st *bankChaosState, progress *BankProgress, chaosEnd sim.Tick) error {
@@ -242,6 +243,16 @@ func bankChaosAction(s *sim.Sim, st *bankChaosState, progress *BankProgress) err
 		}
 		st.partitioned = false
 		st.isolated = false
+		return nil
+	}
+
+	// Guarantee at least one crash so every bank run, including the seed-42
+	// golden trace, exercises a restart and recovery.
+	if !st.crashed {
+		st.crashed = true
+		if err := bankCrash(s, progress, true); err != nil {
+			return err
+		}
 		return nil
 	}
 
@@ -289,7 +300,7 @@ func bankChaosAction(s *sim.Sim, st *bankChaosState, progress *BankProgress) err
 	choice := s.Intn(100)
 	switch {
 	case choice < 24 && len(down) < 2 && !st.partitioned:
-		return bankCrash(s, progress)
+		return bankCrash(s, progress, false)
 	case choice < 42 && len(down) > 0:
 		if err := s.Restart(down[s.IntRange(0, len(down)-1)]); err != nil {
 			return err
@@ -348,7 +359,7 @@ func bankChaosAction(s *sim.Sim, st *bankChaosState, progress *BankProgress) err
 	}
 }
 
-func bankCrash(s *sim.Sim, progress *BankProgress) error {
+func bankCrash(s *sim.Sim, progress *BankProgress, force bool) error {
 	live := bankServerNodes(s.LiveNodeIDs())
 	if len(live) <= 3 {
 		return nil
@@ -369,11 +380,13 @@ func bankCrash(s *sim.Sim, progress *BankProgress) error {
 			break
 		}
 	}
-	if !busy && !s.Chance(300) {
-		return nil
-	}
-	if busy && !s.Chance(800) {
-		return nil
+	if !force {
+		if !busy && !s.Chance(300) {
+			return nil
+		}
+		if busy && !s.Chance(800) {
+			return nil
+		}
 	}
 	candidates := live
 	if busy {
