@@ -21,6 +21,7 @@ func TestNoForbiddenAPIs(t *testing.T) {
 		"internal/raft",
 		"internal/storage",
 		"internal/kv",
+		"internal/shard",
 		"internal/scenarios",
 	}
 
@@ -130,7 +131,7 @@ func TestNoForbiddenAPIs(t *testing.T) {
 	}
 }
 
-// TestImportLayering enforces the Stage 4 dependency direction. Test files are
+// TestImportLayering enforces the Stage 5 dependency direction. Test files are
 // included: a test that reaches upward would hide a production dependency.
 func TestImportLayering(t *testing.T) {
 	root := filepath.Join("..", "..")
@@ -147,11 +148,16 @@ func TestImportLayering(t *testing.T) {
 			"raftkv/internal/raft":    true,
 			"raftkv/internal/storage": true,
 		},
+		"internal/shard": {
+			"raftkv/internal/sim": true,
+			"raftkv/internal/kv":  true,
+		},
 		"internal/scenarios": {
 			"raftkv/internal/sim":     true,
 			"raftkv/internal/raft":    true,
 			"raftkv/internal/storage": true,
 			"raftkv/internal/kv":      true,
+			"raftkv/internal/shard":   true,
 		},
 		"cmd/simctl": {
 			"raftkv/internal/sim":       true,

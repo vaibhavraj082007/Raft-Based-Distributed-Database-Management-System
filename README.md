@@ -47,7 +47,7 @@ Dependency direction is strictly one-way and statically enforced by AST tests in
 +-----------------------------------------------------------------------------------+
 ```
 
-For architectural rationale and design trade-offs, see [docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md) and the stage specifications ([PLAN.md](PLAN.md), [PLAN_STAGE2.md](PLAN_STAGE2.md), [PLAN_STAGE3.md](PLAN_STAGE3.md), [PLAN_STAGE4.md](PLAN_STAGE4.md)).
+For architectural rationale and design trade-offs, see [docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md) and the stage specifications ([PLAN.md](PLAN.md), [PLAN_STAGE2.md](PLAN_STAGE2.md), [PLAN_STAGE3.md](PLAN_STAGE3.md), [PLAN_STAGE4.md](PLAN_STAGE4.md), [PLAN_STAGE5.md](PLAN_STAGE5.md)).
 
 ---
 
@@ -125,7 +125,7 @@ Every bug discovered by the deterministic simulator is logged here with its repr
 | 2 | Raft (election and replication, Raft paper Figure 2 & Figure 8) | `internal/raft` | Complete (approved 2026-11-28, `c8bac13`) |
 | 3 | Storage engine (CRC32 WAL, Memtable, SSTables, Manifest, Compaction) | `internal/storage` | Complete (approved 2026-12-08, `20bb54f`) |
 | 4 | Linearizable KV API, CAS `Batch`, durable dedup, `kv` & `bank` scenarios | `internal/kv` | Complete (approved 2026-12-11, `510e4fc`) |
-| 5 | Sharding, multi-shard transactions | TBD | Not started |
+| 5 | Sharding, deterministic router, multi-shard 2PC transactions | `internal/shard`, `internal/txn` | In progress — plan approved 2026-12-13; 5A complete, 5B/5C pending |
 | 6 | Tiny SQL layer, React + WebSocket dashboard | TBD | Not started |
 
 ```text
@@ -134,6 +134,7 @@ Every bug discovered by the deterministic simulator is logged here with its repr
 ├── PLAN_STAGE2.md            # Stage 2 Raft specification (complete)
 ├── PLAN_STAGE3.md            # Stage 3 storage specification (complete)
 ├── PLAN_STAGE4.md            # Stage 4 replicated KV specification (complete)
+├── PLAN_STAGE5.md            # Stage 5 sharding + 2PC specification (approved; 5A complete)
 ├── README.md
 ├── Makefile
 ├── go.mod
@@ -147,12 +148,15 @@ Every bug discovered by the deterministic simulator is logged here with its repr
 │   ├── raft/                 # Stage 2 Raft (election, replication, log, invariants)
 │   ├── storage/              # Stage 3 WAL + LSM engine, oracle, and invariants
 │   ├── kv/                   # Stage 4 replicated KV, dedup, pipeline, and invariants
+│   ├── shard/                # Stage 5 router, topology, genesis, direct single-shard ops
+│   ├── txn/                  # Stage 5 deterministic 2PC coordinator and records (planned)
 │   └── scenarios/            # ping, raft, storage, kv, bank workloads + Porcupine tests
 └── testdata/
     ├── stage1/ping-seed-42.trace
     ├── stage2/raft-seed-42.trace
     ├── stage3/storage-seed-42.trace
-    └── stage4/{kv,bank}-seed-42.trace
+    ├── stage4/{kv,bank}-seed-42.trace
+    └── stage5/shard-bank-seed-42.trace   # planned
 ```
 
 ---
@@ -176,6 +180,12 @@ Single-threaded actor runtime (`Sim`) with frozen `SplitMix64` PRNG (`sim.Versio
 - **4A (Integration & Dedup):** Shared-disk isolation (`raft/` and `store/` prefixes, per-file `SyncFile`, domain-tagged tags), storage-first boot, deterministic chunked genesis (`\x00kv/format`, `\x00kv/genesis`), queue-and-drain `Apply`/`OnDurable` pipeline, and atomic single-batch persistence of user ops + `\x00kv/dedup/<client><seq>` + `\x00kv/applied`.
 - **4B (Linearizable Reads & Porcupine):** Log-serialized `Get` operations, timer-driven client retries reusing `(ClientID, Seq)`, history recording, and test-only Porcupine linearizability verification (with negative stale-read and lost-write tests).
 - **4C (KV & Bank Chaos):** 5-replica `kv` (16 keys, 3 clients) and `bank` (100 accounts, ₹100,000 / 100,000 units, 4 clients, hot-set CAS transfers + `ledger/` records) scenarios, `kv.applied`/`kv.pipeline`/`kv.dedup` and `bank.conservation`/`bank.ledger`/`bank.convergence` invariants, golden traces, and 10,000-seed sharded stress targets for both.
+
+### Stage 5 — Sharding & Two-Phase Commit (5A complete; 5B/5C pending)
+- **5A (Router & Direct Ops, complete):** `internal/shard` with 2–4 independent five-node groups, deterministic FNV-1a key routing (plus shard-qualified `txn/`, `ledger/`, and `note/` keys), per-shard genesis, and direct `Put`/`Get`/`Delete`/same-shard `Transfer`.
+- **5B (2PC):** `internal/txn` with replicated `Prepare` intents, a durable commit/abort decision on the from-account shard, escrow-based conservation, idempotent resolution, and fresh-coordinator recovery across every crash window and partition.
+- **5C (Shard Bank):** `-scenario shard-bank` with 100 accounts × ₹1,000 = ₹100,000, intra- and cross-shard transfers, per-shard Raft/storage invariants plus the global KV invariants, `shard.conservation` and `txn.atomicity`, golden trace `testdata/stage5/shard-bank-seed-42.trace`, and 10,000-seed `stress-shard-bank`.
+- The plan is approved; 5B and 5C remain gated. The full design, failure semantics, invariants, timings, and 5A/5B/5C gates are in [`PLAN_STAGE5.md`](PLAN_STAGE5.md).
 
 ---
 

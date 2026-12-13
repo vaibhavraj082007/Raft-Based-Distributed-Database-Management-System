@@ -13,6 +13,10 @@ sharding, SQL, or dashboard code in this stage.
 > Stage 4 (linearizable replicated KV, `internal/kv`) is specified in
 > [PLAN_STAGE4.md](PLAN_STAGE4.md); 4A, 4B, and 4C are complete, and Stage 4 is
 > complete and approved (2026-12-11).
+> Stage 5 (sharding and multi-shard two-phase commit, `internal/shard` and
+> `internal/txn`) is specified in [PLAN_STAGE5.md](PLAN_STAGE5.md). The plan was
+> approved on 2026-12-13; 5A (router, topology, genesis, and direct operations)
+> is complete, and 5B/5C remain gated.
 
 ## 1. Goal
 
